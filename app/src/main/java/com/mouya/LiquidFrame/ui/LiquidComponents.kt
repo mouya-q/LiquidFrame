@@ -40,6 +40,8 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.glass.glass
+import top.yukonga.miuix.kmp.material.GlassShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -116,7 +118,6 @@ fun GlassCard(
 }
 
 @Composable
-@Suppress("UNUSED_PARAMETER")
 fun SettingSection(
     title: String,
     modifier: Modifier = Modifier,
@@ -184,15 +185,44 @@ fun SettingSection(
             exit = shrinkVertically(shrinkTowards = Alignment.Top) +
                     fadeOut(animationSpec = tween(durationMillis = 110)),
         ) {
+            val radius = LiquidShapes.compact
+            val backdrop = miuixGlassBackdrop()
+            val surface = glassContainer(surfaceAlpha)
+            val cardLayer = when {
+                softBlur -> Modifier
+                    .shadow(
+                        16.dp,
+                        radius,
+                        ambientColor = Color.Black.copy(alpha = 0.10f),
+                        spotColor = Color.Black.copy(alpha = 0.10f),
+                    )
+                    .liquidBackdropBlur(
+                        shape = radius,
+                        blurRadius = 22.dp,
+                        surfaceColor = surface,
+                    )
+                    .border(0.5.dp, separatorColor().copy(alpha = 0.55f), radius)
+
+                backdrop != null -> Modifier.glass(
+                    backdrop = backdrop,
+                    shape = GlassShape(18.dp),
+                )
+
+                else -> Modifier
+            }
+            val cardColor = if (softBlur || backdrop != null) {
+                Color.Transparent
+            } else {
+                MiuixTheme.colorScheme.surfaceContainer.copy(
+                    alpha = (surfaceAlpha ?: 0.72f).coerceIn(0.08f, 1f),
+                )
+            }
+
             MiuixCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(cardLayer),
                 cornerRadius = 18.dp,
                 insideMargin = PaddingValues(0.dp),
-                colors = CardDefaults.defaultColors(
-                    color = MiuixTheme.colorScheme.surfaceContainer.copy(
-                        alpha = (surfaceAlpha ?: 0.72f).coerceIn(0.08f, 1f),
-                    ),
-                ),
+                colors = CardDefaults.defaultColors(color = cardColor),
             ) {
                 content()
             }
