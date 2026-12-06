@@ -314,7 +314,7 @@ class ConfigActivity : ComponentActivity() {
         var savePresetDialog by remember { mutableStateOf(false) }
         var clearConfigDialog by remember { mutableStateOf(false) }
         var presetName by remember { mutableStateOf("") }
-        var presetLabel by remember { mutableStateOf("Softglass") }
+        var presetLabel by remember { mutableStateOf("当前配置") }
         var presetRevision by remember { mutableIntStateOf(0) }
         val customPresetNames = remember(presetRevision) { ConfigStore.presetNames() }
 
