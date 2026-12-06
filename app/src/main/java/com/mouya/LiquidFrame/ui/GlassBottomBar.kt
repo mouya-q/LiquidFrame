@@ -25,6 +25,9 @@ private val dockTabs = listOf(
     DockTab(LiquidPage.Log, Icons.Outlined.Description, "日志"),
     DockTab(LiquidPage.About, Icons.Outlined.Info, "关于"),
 )
+private val glassDockItems = dockTabs.map { tab ->
+    GlassNavigationItem(icon = tab.icon, label = tab.label)
+}
 
 /**
  * The floating bottom dock. Rendering is delegated to Miuix's glass navigation bar:
@@ -42,9 +45,7 @@ fun GlassBottomBar(
 
     if (backdrop != null) {
         GlassNavigationBar(
-            items = dockTabs.map { tab ->
-                GlassNavigationItem(icon = tab.icon, label = tab.label)
-            },
+            items = glassDockItems,
             selectedIndex = selectedIndex,
             onSelect = { index -> onPageSelected(dockTabs[index].page) },
             backdrop = backdrop,

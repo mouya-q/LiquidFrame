@@ -290,6 +290,16 @@ class ConfigActivity : ComponentActivity() {
         var clearConfigDialog by remember { mutableStateOf(false) }
         var presetName by remember { mutableStateOf("") }
         var presetLabel by remember { mutableStateOf("Softglass") }
+        var presetRevision by remember { mutableIntStateOf(0) }
+        val presetOptions = remember(presetRevision) {
+            buildList {
+                add("Softglass")
+                add("Edge Clear")
+                add("Edge Soft")
+                add("Night Clear")
+                ConfigStore.presetNames().forEach { add(it) }
+            }
+        }
 
         var enabled by remember { mutableStateOf(ConfigStore.isEnabled()) }
         var capsuleEnabled by remember { mutableStateOf(ConfigStore.capsuleEnabled()) }
@@ -477,7 +487,10 @@ class ConfigActivity : ComponentActivity() {
                         }
                         val ok = ConfigStore.savePreset(presetName, values)
                         Toast.makeText(context, if (ok) "预设已保存" else "保存失败，请检查 Root 权限", Toast.LENGTH_SHORT).show()
-                        if (ok) presetLabel = presetName.trim()
+                        if (ok) {
+                            presetLabel = presetName.trim()
+                            presetRevision++
+                        }
                         savePresetDialog = false
                     }) { Text("保存") }
                 },
@@ -575,15 +588,6 @@ class ConfigActivity : ComponentActivity() {
                             }
 
                             SettingSection("材质预设", collapsible = true, initiallyExpanded = true) {
-                                // One list feeds the row, the selection and the lookup, so a
-                                // preset added later cannot desynchronise the index.
-                                val presetOptions = buildList {
-                                    add("Softglass")
-                                    add("Edge Clear")
-                                    add("Edge Soft")
-                                    add("Night Clear")
-                                    ConfigStore.presetNames().forEach { add(it) }
-                                }
                                 LiquidDropdownRow(
                                     label = "当前材质",
                                     subtitle = "选择内置风格或载入已保存的自定义预设",

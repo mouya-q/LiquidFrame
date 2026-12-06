@@ -190,7 +190,7 @@ fun SettingSection(
                 insideMargin = PaddingValues(0.dp),
                 colors = CardDefaults.defaultColors(
                     color = MiuixTheme.colorScheme.surfaceContainer.copy(
-                        alpha = (surfaceAlpha ?: 1f).coerceIn(0f, 1f),
+                        alpha = (surfaceAlpha ?: 0.72f).coerceIn(0.08f, 1f),
                     ),
                 ),
             ) {
@@ -327,11 +327,12 @@ fun SettingDropdownRow(
 ) {
     // Miuix renders the panel and its spring; this row only maps the value/label pairs
     // onto the index-based API it expects.
-    val values = options.map { it.first }
+    val values = remember(options) { options.map { it.first } }
+    val labels = remember(options) { options.map { it.second } }
     LiquidDropdownRow(
         label = title,
         subtitle = subtitle,
-        options = options.map { it.second },
+        options = labels,
         selectedIndex = values.indexOf(selected).coerceAtLeast(0),
         onSelected = { index -> onSelected(values[index]) },
     )

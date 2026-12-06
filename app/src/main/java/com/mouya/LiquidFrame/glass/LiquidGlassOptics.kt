@@ -135,8 +135,7 @@ object LiquidGlassOptics {
 
         if (blurRadius >= 0.5f) {
 
-            val interior = backdrop.copyOf()
-            val blurred = blurInPlace(interior, cw, ch, blurRadius)
+            val blurred = blurInPlace(backdrop, cw, ch, blurRadius)
             val edgeFade = maxOf(1f, minOf(3f, band * 0.12f))
             for (y in 0 until ch) {
                 for (x in 0 until cw) {
@@ -170,6 +169,9 @@ object LiquidGlassOptics {
         val highlightGain = (params.highlightGain / adapt).coerceIn(0.4f, 2.2f)
 
         val gradRadius = minOf(radius * 1.5f, shortSide * 0.5f)
+        val gradient = FloatArray(2)
+        val normal = FloatArray(2)
+        val channels = FloatArray(3)
 
         var written = 0
 
@@ -192,9 +194,7 @@ object LiquidGlassOptics {
                 val nx = (px - (panel.left + panel.width * 0.5f)) / (panel.width * 0.5f)
                 val ny = (py - (panel.top + panel.height * 0.5f)) / (panel.height * 0.5f)
 
-                val cx = px - (panel.left + panel.width * 0.5f)
-                val cy = py - (panel.top + panel.height * 0.5f)
-                val grad = gradSdRoundedRect(cx, cy, panel, gradRadius)
+                gradSdRoundedRect(px, py, panel, gradRadius, gradient)
 
                 var cr: Float
                 var cg: Float
@@ -211,20 +211,21 @@ object LiquidGlassOptics {
                     val t = (1f - (-sdClamped) / band).coerceIn(0f, 1f)
                     val d = circleMap(t) * amount
 
-                    val normal = normalizeOrZero(
-                        grad[0] + params.depthEffect * nx,
-                        grad[1] + params.depthEffect * ny,
+                    normalizeOrZero(
+                        gradient[0] + params.depthEffect * nx,
+                        gradient[1] + params.depthEffect * ny,
+                        normal,
                     )
 
                     val dx = -d * normal[0]
                     val dy = -d * normal[1]
 
                     if (params.chromaticAberration) {
-                        val s = sampleSpectrumRegion(
+                        sampleSpectrumRegion(
                             backdrop, cw, ch, panel, radius, cropLeft, cropTop, px + dx, py + dy,
-                            dx, dy, nx, ny, params,
+                            dx, dy, nx, ny, params, channels,
                         )
-                        cr = s[0]; cg = s[1]; cb = s[2]
+                        cr = channels[0]; cg = channels[1]; cb = channels[2]
                     } else {
                         val c = sampleRegion(backdrop, cw, ch, cropLeft, cropTop, px + dx, py + dy)
                         cr = ((c shr 16) and 0xFF).toFloat()
@@ -234,15 +235,15 @@ object LiquidGlassOptics {
                 }
 
                 if (params.vibrancy != 1f || params.vibrancyBrightness != 0f) {
-                    val vib = vibrancy(cr, cg, cb, params.vibrancy, params.vibrancyBrightness)
-                    cr = vib[0]; cg = vib[1]; cb = vib[2]
+                    vibrancy(cr, cg, cb, params.vibrancy, params.vibrancyBrightness, channels)
+                    cr = channels[0]; cg = channels[1]; cb = channels[2]
                 }
 
                 if (params.tintColor != 0xFFFFFFFF.toInt() && params.tintHueWeight > 0f) {
-                    val tinted = hueBlend(cr, cg, cb, params.tintColor)
-                    cr = lerp(cr, tinted[0], params.tintHueWeight)
-                    cg = lerp(cg, tinted[1], params.tintHueWeight)
-                    cb = lerp(cb, tinted[2], params.tintHueWeight)
+                    hueBlend(cr, cg, cb, params.tintColor, channels)
+                    cr = lerp(cr, channels[0], params.tintHueWeight)
+                    cg = lerp(cg, channels[1], params.tintHueWeight)
+                    cb = lerp(cb, channels[2], params.tintHueWeight)
                 }
                 cr = lerp(cr, 255f, tintAlpha)
                 cg = lerp(cg, 255f, tintAlpha)
@@ -260,7 +261,7 @@ object LiquidGlassOptics {
                 if (rimStrength > 0f) {
                     val g2 = gaussianBand(-sd, rimWidth, rimBlur)
                     if (g2 > 0.001f) {
-                        val dotDir = grad[0] * highlightDirX + grad[1] * highlightDirY
+                        val dotDir = gradient[0] * highlightDirX + gradient[1] * highlightDirY
                         val directional = abs(dotDir).pow(params.highlightFalloff)
                         val rim = g2 * rimStrength *
                                 (params.rimAmbient + (1f - params.rimAmbient) * directional) *
@@ -475,56 +476,47 @@ object LiquidGlassOptics {
 
     private fun sampleSpectrumRegion(
         region: IntArray, cw: Int, ch: Int, panel: PanelRect, radius: Float,
-        cropLeft: Int, cropTop: Int,
-        x: Float, y: Float, dx: Float, dy: Float, nx: Float, ny: Float, params: GlassParams,
-    ): FloatArray {
+        cropLeft: Int, cropTop: Int, x: Float, y: Float, dx: Float, dy: Float,
+        nx: Float, ny: Float, params: GlassParams, out: FloatArray,
+    ) {
         val disp = params.dispersionIntensity * nx * ny
         val ex = dx * disp
         val ey = dy * disp
+        val c1 = sampleSpectrumTap(region, cw, ch, panel, radius, cropLeft, cropTop, x, y, ex, ey)
+        val c2 = sampleSpectrumTap(region, cw, ch, panel, radius, cropLeft, cropTop, x, y, ex * 0.6667f, ey * 0.6667f)
+        val c3 = sampleSpectrumTap(region, cw, ch, panel, radius, cropLeft, cropTop, x, y, ex * 0.3333f, ey * 0.3333f)
+        val c4 = sampleSpectrumTap(region, cw, ch, panel, radius, cropLeft, cropTop, x, y, 0f, 0f)
+        val c5 = sampleSpectrumTap(region, cw, ch, panel, radius, cropLeft, cropTop, x, y, -ex * 0.3333f, -ey * 0.3333f)
+        val c6 = sampleSpectrumTap(region, cw, ch, panel, radius, cropLeft, cropTop, x, y, -ex * 0.6667f, -ey * 0.6667f)
+        val c7 = sampleSpectrumTap(region, cw, ch, panel, radius, cropLeft, cropTop, x, y, -ex, -ey)
+        out[0] = ((c1 shr 16) and 0xFF) / 3.5f + ((c2 shr 16) and 0xFF) / 3.5f +
+            ((c3 shr 16) and 0xFF) / 3.5f + ((c7 shr 16) and 0xFF) / 7f
+        out[1] = ((c2 shr 8) and 0xFF) / 7f + ((c3 shr 8) and 0xFF) / 3.5f +
+            ((c4 shr 8) and 0xFF) / 3.5f + ((c5 shr 8) and 0xFF) / 3.5f
+        out[2] = (c5 and 0xFF) / 3f + (c6 and 0xFF) / 3f + (c7 and 0xFF) / 3f
+    }
 
-        var r = 0f; var g = 0f; var b = 0f
-
-        fun tap(ox: Float, oy: Float, block: (Int) -> Unit) {
-            val tx = x + ox
-            val ty = y + oy
-            var fx = tx
-            var fy = ty
-            if (sdRoundedRect(tx, ty, panel, radius) > 0f) {
-                var lo = 0f
-                var hi = 1f
-                repeat(6) {
-                    val mid = (lo + hi) * 0.5f
-                    val mx = x + (tx - x) * mid
-                    val my = y + (ty - y) * mid
-                    if (sdRoundedRect(mx, my, panel, radius) <= 0f) lo = mid else hi = mid
-                }
-                fx = x + (tx - x) * lo
-                fy = y + (ty - y) * lo
+    private fun sampleSpectrumTap(
+        region: IntArray, cw: Int, ch: Int, panel: PanelRect, radius: Float,
+        cropLeft: Int, cropTop: Int, x: Float, y: Float, offsetX: Float, offsetY: Float,
+    ): Int {
+        val tx = x + offsetX
+        val ty = y + offsetY
+        var fx = tx
+        var fy = ty
+        if (sdRoundedRect(tx, ty, panel, radius) > 0f) {
+            var lo = 0f
+            var hi = 1f
+            repeat(6) {
+                val mid = (lo + hi) * 0.5f
+                val mx = x + (tx - x) * mid
+                val my = y + (ty - y) * mid
+                if (sdRoundedRect(mx, my, panel, radius) <= 0f) lo = mid else hi = mid
             }
-            block(sampleRegion(region, cw, ch, cropLeft, cropTop, fx, fy))
+            fx = x + (tx - x) * lo
+            fy = y + (ty - y) * lo
         }
-
-        tap(ex, ey) { r += ((it shr 16) and 0xFF) / 3.5f }
-        tap(ex * 0.6667f, ey * 0.6667f) {
-            r += ((it shr 16) and 0xFF) / 3.5f
-            g += ((it shr 8) and 0xFF) / 7f
-        }
-        tap(ex * 0.3333f, ey * 0.3333f) {
-            r += ((it shr 16) and 0xFF) / 3.5f
-            g += ((it shr 8) and 0xFF) / 3.5f
-        }
-        tap(0f, 0f) { g += ((it shr 8) and 0xFF) / 3.5f }
-        tap(-ex * 0.3333f, -ey * 0.3333f) {
-            g += ((it shr 8) and 0xFF) / 3.5f
-            b += (it and 0xFF) / 3f
-        }
-        tap(-ex * 0.6667f, -ey * 0.6667f) { b += (it and 0xFF) / 3f }
-        tap(-ex, -ey) {
-            r += ((it shr 16) and 0xFF) / 7f
-            b += (it and 0xFF) / 3f
-        }
-
-        return floatArrayOf(r, g, b)
+        return sampleRegion(region, cw, ch, cropLeft, cropTop, fx, fy)
     }
 
     private fun adaptiveScaleRegion(
@@ -553,13 +545,17 @@ object LiquidGlassOptics {
     }
 
     private fun blurInPlace(region: IntArray, cw: Int, ch: Int, radius: Float): IntArray {
-        var a = region.copyOf()
-        var b = IntArray(region.size)
+        val first = IntArray(region.size)
+        val second = IntArray(region.size)
+        val scratch = IntArray(region.size)
+        var input = region
+        var output = first
         repeat(3) {
-            boxPass(a, b, cw, ch, radius)
-            val t = a; a = b; b = t
+            boxPass(input, output, cw, ch, radius, scratch)
+            input = output
+            output = if (output === first) second else first
         }
-        return a
+        return input
     }
 
     private fun blend(bottom: Int, top: Int, alpha: Float): Int {
@@ -659,6 +655,9 @@ object LiquidGlassOptics {
         val highlightDirX = cosDeg(params.highlightAngleDeg)
         val highlightDirY = sinDeg(params.highlightAngleDeg)
         val gradRadius = minOf(radius * 1.5f, minOf(panel.width, panel.height) * 0.5f)
+        val gradient = FloatArray(2)
+        val normal = FloatArray(2)
+        val channels = FloatArray(3)
 
         val adapt = if (params.adaptive) {
             adaptiveScale(blurred, srcW, srcH, srcLeft, srcTop, srcPanelW, srcPanelH, panel)
@@ -697,12 +696,11 @@ object LiquidGlassOptics {
                 val t = (1f - (-sdClamped) / band).coerceIn(0f, 1f)
                 val d = circleMap(t) * -amount
 
-                val cx = px - (panel.left + panel.width * 0.5f)
-                val cy = py - (panel.top + panel.height * 0.5f)
-                val g = gradSdRoundedRect(cx, cy, panel, gradRadius)
-                val normal = normalizeOrZero(
-                    g[0] + params.depthEffect * nx,
-                    g[1] + params.depthEffect * ny,
+                gradSdRoundedRect(px, py, panel, gradRadius, gradient)
+                normalizeOrZero(
+                    gradient[0] + params.depthEffect * nx,
+                    gradient[1] + params.depthEffect * ny,
+                    normal,
                 )
 
                 val dx = d * normal[0]
@@ -713,11 +711,11 @@ object LiquidGlassOptics {
                 var cb: Float
 
                 if (params.chromaticAberration) {
-                    val spectrum = sampleSpectrum(
+                    sampleSpectrum(
                         blurred, srcW, srcH, srcLeft, srcTop, srcPanelW, srcPanelH,
-                        px + dx, py + dy, dx, dy, nx, ny, params,
+                        px + dx, py + dy, dx, dy, nx, ny, params, channels,
                     )
-                    cr = spectrum[0]; cg = spectrum[1]; cb = spectrum[2]
+                    cr = channels[0]; cg = channels[1]; cb = channels[2]
                 } else {
                     val c = samplePhoto(
                         blurred, srcW, srcH, srcLeft, srcTop, srcPanelW, srcPanelH,
@@ -729,15 +727,15 @@ object LiquidGlassOptics {
                 }
 
                 if (params.vibrancy != 1f || params.vibrancyBrightness != 0f) {
-                    val vib = vibrancy(cr, cg, cb, params.vibrancy, params.vibrancyBrightness)
-                    cr = vib[0]; cg = vib[1]; cb = vib[2]
+                    vibrancy(cr, cg, cb, params.vibrancy, params.vibrancyBrightness, channels)
+                    cr = channels[0]; cg = channels[1]; cb = channels[2]
                 }
 
                 if (params.tintColor != 0xFFFFFFFF.toInt() && params.tintHueWeight > 0f) {
-                    val tinted = hueBlend(cr, cg, cb, params.tintColor)
-                    cr = lerp(cr, tinted[0], params.tintHueWeight)
-                    cg = lerp(cg, tinted[1], params.tintHueWeight)
-                    cb = lerp(cb, tinted[2], params.tintHueWeight)
+                    hueBlend(cr, cg, cb, params.tintColor, channels)
+                    cr = lerp(cr, channels[0], params.tintHueWeight)
+                    cg = lerp(cg, channels[1], params.tintHueWeight)
+                    cb = lerp(cb, channels[2], params.tintHueWeight)
                 }
                 cr = lerp(cr, 255f, tintAlpha)
                 cg = lerp(cg, 255f, tintAlpha)
@@ -809,23 +807,32 @@ object LiquidGlassOptics {
         return outside + inside
     }
 
-    fun gradSdRoundedRect(px: Float, py: Float, panel: PanelRect, radius: Float): FloatArray {
+    fun gradSdRoundedRect(px: Float, py: Float, panel: PanelRect, radius: Float): FloatArray =
+        FloatArray(2).also { gradSdRoundedRect(px, py, panel, radius, it) }
+
+    private fun gradSdRoundedRect(px: Float, py: Float, panel: PanelRect, radius: Float, out: FloatArray) {
         val cx = px - (panel.left + panel.width * 0.5f)
         val cy = py - (panel.top + panel.height * 0.5f)
         val hx = panel.width * 0.5f
         val hy = panel.height * 0.5f
         val qx = abs(cx) - (hx - radius)
         val qy = abs(cy) - (hy - radius)
-
         if (qx >= 0f || qy >= 0f) {
             val mx = maxOf(qx, 0f)
             val my = maxOf(qy, 0f)
             val len = hypot(mx, my)
-            if (len < 1e-6f) return floatArrayOf(sign(cx), sign(cy))
-            return floatArrayOf(sign(cx) * mx / len, sign(cy) * my / len)
+            if (len < 1e-6f) {
+                out[0] = sign(cx)
+                out[1] = sign(cy)
+            } else {
+                out[0] = sign(cx) * mx / len
+                out[1] = sign(cy) * my / len
+            }
+            return
         }
         val gradX = if (qy <= qx) 1f else 0f
-        return floatArrayOf(sign(cx) * gradX, sign(cy) * (1f - gradX))
+        out[0] = sign(cx) * gradX
+        out[1] = sign(cy) * (1f - gradX)
     }
 
     fun circleMap(x: Float): Float {
@@ -833,10 +840,15 @@ object LiquidGlassOptics {
         return 1f - sqrt(1f - c * c)
     }
 
-    private fun normalizeOrZero(x: Float, y: Float): FloatArray {
+    private fun normalizeOrZero(x: Float, y: Float, out: FloatArray) {
         val len = hypot(x, y)
-        if (len < 1e-6f) return floatArrayOf(0f, 0f)
-        return floatArrayOf(x / len, y / len)
+        if (len < 1e-6f) {
+            out[0] = 0f
+            out[1] = 0f
+        } else {
+            out[0] = x / len
+            out[1] = y / len
+        }
     }
 
     private fun sign(v: Float): Float = if (v >= 0f) 1f else -1f
@@ -847,33 +859,30 @@ object LiquidGlassOptics {
         return kotlin.math.exp(-0.5f * d * d)
     }
 
-    private fun vibrancy(r: Float, g: Float, b: Float, saturation: Float, brightness: Float): FloatArray {
+    private fun vibrancy(r: Float, g: Float, b: Float, saturation: Float, brightness: Float, out: FloatArray) {
         val invSat = 1f - saturation
         val cr = 0.213f * invSat
         val cg = 0.715f * invSat
         val cb = 0.072f * invSat
         val t = brightness * 255f
-        return floatArrayOf(
-            (cr + saturation) * r + cg * g + cb * b + t,
-            cr * r + (cg + saturation) * g + cb * b + t,
-            cr * r + cg * g + (cb + saturation) * b + t,
-        )
+        out[0] = (cr + saturation) * r + cg * g + cb * b + t
+        out[1] = cr * r + (cg + saturation) * g + cb * b + t
+        out[2] = cr * r + cg * g + (cb + saturation) * b + t
     }
 
-    private fun hueBlend(r: Float, g: Float, b: Float, tint: Int): FloatArray {
+    private fun hueBlend(r: Float, g: Float, b: Float, tint: Int, out: FloatArray) {
         val tr = ((tint shr 16) and 0xFF) / 255f
         val tg = ((tint shr 8) and 0xFF) / 255f
         val tb = (tint and 0xFF) / 255f
-
-        val dr = r / 255f; val dg = g / 255f; val db = b / 255f
+        val dr = r / 255f
+        val dg = g / 255f
+        val db = b / 255f
         val lumD = 0.3f * dr + 0.59f * dg + 0.11f * db
         val lumT = 0.3f * tr + 0.59f * tg + 0.11f * tb
         val delta = lumD - lumT
-        return floatArrayOf(
-            ((tr + delta) * 255f).coerceIn(0f, 255f),
-            ((tg + delta) * 255f).coerceIn(0f, 255f),
-            ((tb + delta) * 255f).coerceIn(0f, 255f),
-        )
+        out[0] = ((tr + delta) * 255f).coerceIn(0f, 255f)
+        out[1] = ((tg + delta) * 255f).coerceIn(0f, 255f)
+        out[2] = ((tb + delta) * 255f).coerceIn(0f, 255f)
     }
 
     private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
@@ -924,51 +933,39 @@ object LiquidGlassOptics {
     }
 
     private fun sampleSpectrum(
-        px: IntArray, w: Int, h: Int,
-        left: Float, top: Float, panelW: Float, panelH: Float,
-        x: Float, y: Float,
-        dx: Float, dy: Float,
-        nx: Float, ny: Float,
-        params: GlassParams,
-    ): FloatArray {
-
+        px: IntArray, w: Int, h: Int, left: Float, top: Float,
+        panelW: Float, panelH: Float, x: Float, y: Float,
+        dx: Float, dy: Float, nx: Float, ny: Float,
+        params: GlassParams, out: FloatArray,
+    ) {
         val sdx = dx * w / panelW
         val sdy = dy * h / panelH
         val disp = params.dispersionIntensity * nx * ny
         val ex = sdx * disp
         val ey = sdy * disp
+        val baseX = x * w / panelW + left + sdx
+        val baseY = y * h / panelH + top + sdy
+        val c1 = sampleSpectrumPhotoTap(px, w, h, baseX, baseY, ex, ey)
+        val c2 = sampleSpectrumPhotoTap(px, w, h, baseX, baseY, ex * 0.6667f, ey * 0.6667f)
+        val c3 = sampleSpectrumPhotoTap(px, w, h, baseX, baseY, ex * 0.3333f, ey * 0.3333f)
+        val c4 = sampleSpectrumPhotoTap(px, w, h, baseX, baseY, 0f, 0f)
+        val c5 = sampleSpectrumPhotoTap(px, w, h, baseX, baseY, -ex * 0.3333f, -ey * 0.3333f)
+        val c6 = sampleSpectrumPhotoTap(px, w, h, baseX, baseY, -ex * 0.6667f, -ey * 0.6667f)
+        val c7 = sampleSpectrumPhotoTap(px, w, h, baseX, baseY, -ex, -ey)
+        out[0] = ((c1 shr 16) and 0xFF) / 3.5f + ((c2 shr 16) and 0xFF) / 3.5f +
+            ((c3 shr 16) and 0xFF) / 3.5f + ((c7 shr 16) and 0xFF) / 7f
+        out[1] = ((c2 shr 8) and 0xFF) / 7f + ((c3 shr 8) and 0xFF) / 3.5f +
+            ((c4 shr 8) and 0xFF) / 3.5f + ((c5 shr 8) and 0xFF) / 3.5f
+        out[2] = (c5 and 0xFF) / 3f + (c6 and 0xFF) / 3f + (c7 and 0xFF) / 3f
+    }
 
-        var r = 0f; var g = 0f; var b = 0f
-
-        fun tap(ox: Float, oy: Float, block: (Int) -> Unit) {
-            val sx = x * w / panelW + left + sdx + ox
-            val sy = y * h / panelH + top + sdy + oy
-            val ix = sx.toInt().coerceIn(0, w - 1)
-            val iy = sy.toInt().coerceIn(0, h - 1)
-            block(px[iy * w + ix])
-        }
-
-        tap(ex, ey) { r += ((it shr 16) and 0xFF) / 3.5f }
-        tap(ex * 0.6667f, ey * 0.6667f) {
-            r += ((it shr 16) and 0xFF) / 3.5f
-            g += ((it shr 8) and 0xFF) / 7f
-        }
-        tap(ex * 0.3333f, ey * 0.3333f) {
-            r += ((it shr 16) and 0xFF) / 3.5f
-            g += ((it shr 8) and 0xFF) / 3.5f
-        }
-        tap(0f, 0f) { g += ((it shr 8) and 0xFF) / 3.5f }
-        tap(-ex * 0.3333f, -ey * 0.3333f) {
-            g += ((it shr 8) and 0xFF) / 3.5f
-            b += (it and 0xFF) / 3f
-        }
-        tap(-ex * 0.6667f, -ey * 0.6667f) { b += (it and 0xFF) / 3f }
-        tap(-ex, -ey) {
-            r += ((it shr 16) and 0xFF) / 7f
-            b += (it and 0xFF) / 3f
-        }
-
-        return floatArrayOf(r, g, b)
+    private fun sampleSpectrumPhotoTap(
+        pixels: IntArray, width: Int, height: Int,
+        baseX: Float, baseY: Float, offsetX: Float, offsetY: Float,
+    ): Int {
+        val ix = (baseX + offsetX).toInt().coerceIn(0, width - 1)
+        val iy = (baseY + offsetY).toInt().coerceIn(0, height - 1)
+        return pixels[iy * width + ix]
     }
 
     private fun boxBlur(src: IntArray, w: Int, h: Int, radius: Float): IntArray {
