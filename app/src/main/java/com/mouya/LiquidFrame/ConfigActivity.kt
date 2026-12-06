@@ -502,6 +502,15 @@ class ConfigActivity : ComponentActivity() {
                 },
                 confirmButton = {
                     TextButton(onClick = {
+                        val cleanName = presetName.trim()
+                        if (cleanName.isBlank()) {
+                            Toast.makeText(context, "请先输入预设名称", Toast.LENGTH_SHORT).show()
+                            return@TextButton
+                        }
+                        if (cleanName in setOf("Softglass", "Edge Clear", "Edge Soft", "Night Clear")) {
+                            Toast.makeText(context, "这个名称属于内置预设，请换一个名称", Toast.LENGTH_SHORT).show()
+                            return@TextButton
+                        }
                         val values = ConfigStore.snapshot().apply {
                             this[ConfigStore.KEY_BAND] = band.toString(); this[ConfigStore.KEY_AMOUNT] = amount.toString()
                             this[ConfigStore.KEY_BLUR] = blur.toString(); this[ConfigStore.KEY_LIFT] = lift.toString()
@@ -510,10 +519,10 @@ class ConfigActivity : ComponentActivity() {
                             this[ConfigStore.KEY_ADAPTIVE] = adaptive.toString(); this[ConfigStore.KEY_PRESERVE] = preserveContent.toString()
                             this[ConfigStore.KEY_DISPERSION] = dispersion.toString()
                         }
-                        val ok = ConfigStore.savePreset(presetName, values)
+                        val ok = ConfigStore.savePreset(cleanName, values)
                         Toast.makeText(context, if (ok) "预设已保存" else "保存失败，请检查 Root 权限", Toast.LENGTH_SHORT).show()
                         if (ok) {
-                            presetLabel = presetName.trim()
+                            presetLabel = cleanName
                             presetRevision++
                         }
                         savePresetDialog = false
