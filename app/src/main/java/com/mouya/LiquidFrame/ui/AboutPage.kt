@@ -2,6 +2,11 @@ package com.mouya.LiquidFrame.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Paint as NativePaint
+import android.graphics.RuntimeShader
+import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +24,8 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -36,9 +42,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -48,34 +54,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import kotlin.math.cos
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlin.math.floor
-import kotlin.math.sin
 
 private const val HERO_HEIGHT_FRACTION = 0.60f
-
-private val HERO_BACKGROUND_EXTEND = 180.dp
-
 private val BACKGROUND_FADE_DISTANCE = 389.dp
-
-private const val BACKGROUND_PARALLAX = 0.12f
-
 private const val WORDMARK_FADE_START_FRACTION = 0.25f
 private const val WORDMARK_FADE_DISTANCE_FRACTION = 0.35f
 private const val WORDMARK_FADE_SHRINK = 0.1f
-
-private const val COLOR_INTERPOLATION_SECONDS = 12f
-
-private const val BACKGROUND_SPEED = 0.16f
-
-private const val WORDMARK_FLOW_PERIOD_SECONDS = 9f
-
-private const val GRADIENT_RADIUS_FRACTION = 0.62f
-
-private const val GRADIENT_SATURATION = 1.18f
-private const val GRADIENT_BRIGHTNESS_OFFSET = 0.015f
-/** Throttle for the shared animation clock, ~30 fps. */
-private const val ANIMATION_FRAME_NANOS = 33_333_333L
+private const val ANIMATION_FRAME_NANOS = 1_000_000_000L / 60L
 
 @Composable
 fun AboutPage(
@@ -84,10 +72,12 @@ fun AboutPage(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val dark = isDark()
-    val heroHeight = LocalConfiguration.current.screenHeightDp.dp * HERO_HEIGHT_FRACTION
+    val isPad = configuration.screenWidthDp >= 600
+    val heroHeight = configuration.screenHeightDp.dp * HERO_HEIGHT_FRACTION
     val heroHeightPx = with(density) { heroHeight.toPx() }
     val backgroundFadeDistance = with(density) { BACKGROUND_FADE_DISTANCE.toPx() }
     val wordmarkFadeStart = heroHeightPx * WORDMARK_FADE_START_FRACTION
@@ -105,17 +95,18 @@ fun AboutPage(
     val cardAlpha = (if (dark) 0.48f else 0.38f) +
         ((if (dark) 0.88f else 0.84f) - (if (dark) 0.48f else 0.38f)) * cardProgress
 
+    val preset = remember(isPad, dark) { miuixOs3Preset(isPad, dark) }
+    val colorStage = rememberMiuixColorStage(preset)
+    val animationClock = rememberAboutAnimationClock(playing = backgroundAlpha > 0f)
     val pageBackdrop = rememberLayerBackdrop()
-    val animationClock = rememberAboutAnimationClock()
 
     Box(modifier = modifier.fillMaxSize()) {
-
         AboutBackground(
             dark = dark,
-            animationClock = animationClock,
             backdrop = pageBackdrop,
-            heroHeight = heroHeight,
-            scrollOffset = scrollOffset,
+            preset = preset,
+            colorStageState = colorStage,
+            animationClock = animationClock,
             backgroundAlpha = backgroundAlpha,
         )
         CompositionLocalProvider(LocalLiquidBackdrop provides pageBackdrop) {
@@ -174,6 +165,8 @@ fun AboutPage(
 
             AboutHero(
                 dark = dark,
+                preset = preset,
+                colorStageState = colorStage,
                 animationClock = animationClock,
                 logoAlpha = wordmarkAlpha,
                 logoScale = wordmarkScale,
@@ -191,47 +184,38 @@ fun AboutPage(
 @Composable
 private fun AboutBackground(
     dark: Boolean,
-    animationClock: AboutAnimationClock,
     backdrop: com.kyant.backdrop.backdrops.LayerBackdrop,
-    heroHeight: androidx.compose.ui.unit.Dp,
-    scrollOffset: Float,
+    preset: MiuixOs3Preset,
+    colorStageState: State<Float>,
+    animationClock: AboutAnimationClock,
     backgroundAlpha: Float,
 ) {
+    val colorStage = colorStageState.value
     val animationTime = animationClock.time
-    val colors = animatedGradientColors(animationTime, dark)
-    val backdropColors = remember(colors, dark) {
-        colors.map { it.copy(alpha = if (dark) 0.26f else 0.30f) }
-    }
-
-    Box(Modifier.fillMaxSize()) {
-        Canvas(Modifier.layerBackdrop(backdrop).fillMaxSize()) {
-            drawRect(if (dark) Color(0xFF0B0B0D) else Color(0xFFF8F8FC))
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = backdropColors,
-                    start = Offset.Zero,
-                    end = Offset(size.width, size.height),
-                ),
-            )
+    val renderer = remember { MiuixOs3BackgroundRenderer() }
+    Canvas(Modifier.layerBackdrop(backdrop).fillMaxSize()) {
+        drawRect(if (dark) Color(0xFF0B0B0D) else Color(0xFFF8F8FC))
+        if (Build.VERSION.SDK_INT >= 33 && backgroundAlpha > 0f) {
+            drawIntoCanvas { canvas ->
+                renderer.draw(
+                    canvas = canvas.nativeCanvas,
+                    width = size.width,
+                    height = size.height,
+                    animationTime = animationTime,
+                    preset = preset,
+                    colorStage = colorStage,
+                    alpha = backgroundAlpha,
+                )
+            }
         }
-        AnimatedAboutBackground(
-            animationTime = animationTime,
-            colors = colors,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(heroHeight + HERO_BACKGROUND_EXTEND)
-                .alpha(backgroundAlpha)
-                .graphicsLayer {
-                    compositingStrategy = CompositingStrategy.Offscreen
-                    translationY = -scrollOffset * BACKGROUND_PARALLAX
-                },
-        )
     }
 }
 
 @Composable
 private fun AboutHero(
     dark: Boolean,
+    preset: MiuixOs3Preset,
+    colorStageState: State<Float>,
     animationClock: AboutAnimationClock,
     logoAlpha: Float,
     logoScale: Float,
@@ -239,25 +223,24 @@ private fun AboutHero(
     versionCode: Int,
     modifier: Modifier = Modifier,
 ) {
+    val colorStage = colorStageState.value
     val animationTime = animationClock.time
-
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(
-            modifier = Modifier
-                .graphicsLayer {
-                    alpha = logoAlpha
-                    scaleX = logoScale
-                    scaleY = logoScale
-                },
+            modifier = Modifier.graphicsLayer {
+                alpha = logoAlpha
+                scaleX = logoScale
+                scaleY = logoScale
+            },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            GradientWordmark(dark, animationTime)
-
+            GradientWordmark(preset, colorStage, animationTime)
             Spacer(Modifier.height(10.dp))
             Text(
                 "$versionName ($versionCode)",
                 fontSize = 13.sp,
-                color = if (dark) Color.White.copy(alpha = 0.75f) else Color(0xFF111113).copy(alpha = 0.75f),
+                color = if (dark) Color.White.copy(alpha = 0.75f)
+                else Color(0xFF111113).copy(alpha = 0.75f),
             )
         }
     }
@@ -268,17 +251,18 @@ private class AboutAnimationClock {
 }
 
 @Composable
-private fun rememberAboutAnimationClock(): AboutAnimationClock {
+private fun rememberAboutAnimationClock(playing: Boolean): AboutAnimationClock {
     val clock = remember { AboutAnimationClock() }
-    LaunchedEffect(clock) {
-        var lastFrame = 0L
+    LaunchedEffect(clock, playing) {
+        if (!playing) return@LaunchedEffect
+        val startOffset = clock.time
+        val origin = withFrameNanos { it }
+        var lastEmit = origin
         while (true) {
             withFrameNanos { now ->
-                if (lastFrame == 0L) {
-                    lastFrame = now
-                } else if (now - lastFrame >= ANIMATION_FRAME_NANOS) {
-                    clock.time += (now - lastFrame) / 1_000_000_000f
-                    lastFrame = now
+                if (now - lastEmit >= ANIMATION_FRAME_NANOS) {
+                    clock.time = startOffset + (now - origin) / 1_000_000_000f
+                    lastEmit = now
                 }
             }
         }
@@ -286,36 +270,201 @@ private fun rememberAboutAnimationClock(): AboutAnimationClock {
     return clock
 }
 
-private val LightWordmarkGradient = arrayOf(
-    0f to Color(0xFF2438C7),
-    0.18f to Color(0xFF4854DF),
-    0.36f to Color(0xFF8060E8),
-    0.54f to Color(0xFFC06ABF),
-    0.72f to Color(0xFFDF7E9E),
-    0.88f to Color(0xFF777BEA),
-    1f to Color(0xFF2438C7),
+// OS3 presets and animation timing follow Miuix's BgEffectConfig/BgEffectBackground.
+private data class MiuixOs3Preset(
+    val points: FloatArray,
+    val colors1: FloatArray,
+    val colors2: FloatArray,
+    val colors3: FloatArray,
+    val colorInterpPeriod: Float,
+    val lightOffset: Float,
+    val saturateOffset: Float,
+    val pointOffset: Float,
 )
 
-private val DarkWordmarkGradient = arrayOf(
-    0f to Color(0xFF7898FF),
-    0.18f to Color(0xFF8A8BFF),
-    0.36f to Color(0xFFB18BFF),
-    0.54f to Color(0xFFE39BDE),
-    0.72f to Color(0xFFF0A9C7),
-    0.88f to Color(0xFF9AA8FF),
-    1f to Color(0xFF7898FF),
+private val OS3_PHONE_LIGHT = MiuixOs3Preset(
+    points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f),
+    colors1 = floatArrayOf(1.0f, 0.9f, 0.94f, 1.0f, 1.0f, 0.84f, 0.89f, 1.0f, 0.97f, 0.73f, 0.82f, 1.0f, 0.64f, 0.65f, 0.98f, 1.0f),
+    colors2 = floatArrayOf(0.58f, 0.74f, 1.0f, 1.0f, 1.0f, 0.9f, 0.93f, 1.0f, 0.74f, 0.76f, 1.0f, 1.0f, 0.97f, 0.77f, 0.84f, 1.0f),
+    colors3 = floatArrayOf(0.98f, 0.86f, 0.9f, 1.0f, 0.6f, 0.73f, 0.98f, 1.0f, 0.92f, 0.93f, 1.0f, 1.0f, 0.56f, 0.69f, 1.0f, 1.0f),
+    colorInterpPeriod = 5.0f,
+    lightOffset = 0.1f,
+    saturateOffset = 0.2f,
+    pointOffset = 0.2f,
 )
+
+private val OS3_PHONE_DARK = MiuixOs3Preset(
+    points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f),
+    colors1 = floatArrayOf(0.2f, 0.06f, 0.88f, 0.4f, 0.3f, 0.14f, 0.55f, 0.5f, 0.0f, 0.64f, 0.96f, 0.5f, 0.11f, 0.16f, 0.83f, 0.4f),
+    colors2 = floatArrayOf(0.07f, 0.15f, 0.79f, 0.5f, 0.62f, 0.21f, 0.67f, 0.5f, 0.06f, 0.25f, 0.84f, 0.5f, 0.0f, 0.2f, 0.78f, 0.5f),
+    colors3 = floatArrayOf(0.58f, 0.3f, 0.74f, 0.4f, 0.27f, 0.18f, 0.6f, 0.5f, 0.66f, 0.26f, 0.62f, 0.5f, 0.12f, 0.16f, 0.7f, 0.6f),
+    colorInterpPeriod = 8.0f,
+    lightOffset = 0.0f,
+    saturateOffset = 0.17f,
+    pointOffset = 0.4f,
+)
+
+private val OS3_PAD_LIGHT = MiuixOs3Preset(
+    points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f),
+    colors1 = floatArrayOf(0.99f, 0.77f, 0.86f, 1.0f, 0.74f, 0.76f, 1.0f, 1.0f, 0.72f, 0.74f, 1.0f, 1.0f, 0.98f, 0.76f, 0.8f, 1.0f),
+    colors2 = floatArrayOf(0.66f, 0.75f, 1.0f, 1.0f, 1.0f, 0.86f, 0.91f, 1.0f, 0.74f, 0.76f, 1.0f, 1.0f, 0.97f, 0.77f, 0.84f, 1.0f),
+    colors3 = floatArrayOf(0.97f, 0.79f, 0.85f, 1.0f, 0.65f, 0.68f, 0.98f, 1.0f, 0.66f, 0.77f, 1.0f, 1.0f, 0.72f, 0.73f, 0.98f, 1.0f),
+    colorInterpPeriod = 7.0f,
+    lightOffset = 0.1f,
+    saturateOffset = 0.2f,
+    pointOffset = 0.2f,
+)
+
+private val OS3_PAD_DARK = MiuixOs3Preset(
+    points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f),
+    colors1 = floatArrayOf(0.66f, 0.26f, 0.62f, 0.4f, 0.06f, 0.25f, 0.84f, 0.5f, 0.0f, 0.64f, 0.96f, 0.5f, 0.14f, 0.18f, 0.55f, 0.5f),
+    colors2 = floatArrayOf(0.07f, 0.15f, 0.79f, 0.5f, 0.11f, 0.16f, 0.83f, 0.5f, 0.06f, 0.25f, 0.84f, 0.5f, 0.66f, 0.26f, 0.62f, 0.5f),
+    colors3 = floatArrayOf(0.58f, 0.3f, 0.74f, 0.5f, 0.11f, 0.16f, 0.83f, 0.5f, 0.66f, 0.26f, 0.62f, 0.5f, 0.27f, 0.18f, 0.6f, 0.6f),
+    colorInterpPeriod = 7.0f,
+    lightOffset = 0.0f,
+    saturateOffset = 0.0f,
+    pointOffset = 0.2f,
+)
+
+private fun miuixOs3Preset(isPad: Boolean, dark: Boolean): MiuixOs3Preset = when {
+    isPad && dark -> OS3_PAD_DARK
+    isPad -> OS3_PAD_LIGHT
+    dark -> OS3_PHONE_DARK
+    else -> OS3_PHONE_LIGHT
+}
 
 @Composable
-private fun GradientWordmark(dark: Boolean, animationTime: Float) {
-    val base = if (dark) Color.White else Color(0xFF24305C)
-    val colors = if (dark) DarkWordmarkGradient else LightWordmarkGradient
-    val phase = (animationTime / WORDMARK_FLOW_PERIOD_SECONDS) % 1f
+private fun rememberMiuixColorStage(preset: MiuixOs3Preset): State<Float> {
+    // Miuix keeps the stage clock when the active light/dark preset changes.
+    val stage = remember { Animatable(0f) }
+    LaunchedEffect(preset) {
+        val animatesColors = preset.colors1 !== preset.colors2 || preset.colors2 !== preset.colors3
+        if (!animatesColors) return@LaunchedEffect
+        var targetStage = floor(stage.value) + 1f
+        while (isActive) {
+            delay((preset.colorInterpPeriod * 500f).toLong())
+            stage.animateTo(
+                targetValue = targetStage,
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = 35f),
+            )
+            targetStage += 1f
+        }
+    }
+    return remember(stage) { derivedStateOf { stage.value } }
+}
+
+private fun colorsForCycleIndex(preset: MiuixOs3Preset, index: Int): FloatArray = when (index.mod(4)) {
+    1 -> preset.colors1
+    3 -> preset.colors3
+    else -> preset.colors2
+}
+
+private fun interpolateMiuixColors(preset: MiuixOs3Preset, stage: Float): FloatArray {
+    val base = stage.toInt()
+    val fraction = stage - base
+    val start = colorsForCycleIndex(preset, base)
+    val end = colorsForCycleIndex(preset, base + 1)
+    return FloatArray(16) { index -> start[index] + (end[index] - start[index]) * fraction }
+}
+
+private class MiuixOs3BackgroundRenderer {
+    private val api33Renderer = if (Build.VERSION.SDK_INT >= 33) {
+        runCatching { Api33Renderer() }.getOrNull()
+    } else {
+        null
+    }
+
+    fun draw(
+        canvas: android.graphics.Canvas,
+        width: Float,
+        height: Float,
+        animationTime: Float,
+        preset: MiuixOs3Preset,
+        colorStage: Float,
+        alpha: Float,
+    ) {
+        api33Renderer?.draw(canvas, width, height, animationTime, preset, colorStage, alpha)
+    }
+
+    @Suppress("NewApi")
+    private class Api33Renderer {
+        private val shader = RuntimeShader(MIUIX_OS3_FRAGMENT_SHADER)
+        private val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG)
+
+        fun draw(
+            canvas: android.graphics.Canvas,
+            width: Float,
+            height: Float,
+            animationTime: Float,
+            preset: MiuixOs3Preset,
+            colorStage: Float,
+            alpha: Float,
+        ) {
+            if (width <= 0f || height <= 0f) return
+
+            shader.setFloatUniform("uResolution", floatArrayOf(width, height))
+            shader.setFloatUniform("uTranslateY", 0f)
+            shader.setFloatUniform("uNoiseScale", 1.5f)
+            shader.setFloatUniform("uPointRadiusMulti", 1f)
+            shader.setFloatUniform("uAlphaMulti", 1f)
+            shader.setFloatUniform("uAnimTime", animationTime)
+            shader.setFloatUniform("uLightOffset", preset.lightOffset)
+            shader.setFloatUniform("uSaturateOffset", preset.saturateOffset)
+            shader.setFloatUniform("uPoints", preset.points)
+
+            val drawHeight = height * 0.5f
+            val heightRatio = drawHeight / height
+            val bound = if (width <= height) {
+                floatArrayOf(0f, 1f - heightRatio, 1f, heightRatio)
+            } else {
+                val aspectRatio = width / height
+                val contentCenterY = 1f - heightRatio / 2f
+                floatArrayOf(0f, contentCenterY - aspectRatio / 2f, 1f, aspectRatio)
+            }
+            shader.setFloatUniform("uBound", bound)
+
+            val animatedPoints = FloatArray(8)
+            for (i in 0 until 4) {
+                val sourceX = preset.points[i * 3]
+                val sourceY = preset.points[i * 3 + 1]
+                val animatedX = sourceX + kotlin.math.sin(animationTime + sourceY) * preset.pointOffset
+                val animatedY = sourceY + kotlin.math.cos(animationTime + animatedX) * preset.pointOffset
+                animatedPoints[i * 2] = animatedX
+                animatedPoints[i * 2 + 1] = animatedY
+            }
+            shader.setFloatUniform("uPointsAnim", animatedPoints)
+            shader.setFloatUniform("uColors", interpolateMiuixColors(preset, colorStage))
+
+            paint.shader = shader
+            paint.alpha = (alpha.coerceIn(0f, 1f) * 255f).toInt()
+            canvas.drawRect(0f, 0f, width, height, paint)
+        }
+    }
+}
+
+@Composable
+private fun GradientWordmark(
+    preset: MiuixOs3Preset,
+    colorStage: Float,
+    animationTime: Float,
+) {
+    val colors = interpolateMiuixColors(preset, colorStage)
+    val textColors = List(4) { index ->
+        Color(
+            red = colors[index * 4],
+            green = colors[index * 4 + 1],
+            blue = colors[index * 4 + 2],
+            alpha = 1f,
+        )
+    }
+    
+    val flowPeriod = preset.colorInterpPeriod * 0.5f
+    val phase = (animationTime / flowPeriod) % 1f
 
     Text(
         text = "LiquidFrame",
         style = TextStyle(
-            color = base,
+            color = Color.White,
             fontSize = 38.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-1.1).sp,
@@ -324,12 +473,18 @@ private fun GradientWordmark(dark: Boolean, animationTime: Float) {
         modifier = Modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithCache {
-                val gradientWidth = size.width * 1.35f
-                val startX = -phase * gradientWidth
+                val gradientWidth = size.width
+                val startX = (phase - 1f) * gradientWidth
                 val flow = Brush.linearGradient(
-                    colorStops = colors,
+                    colorStops = arrayOf(
+                        0f to textColors[0],
+                        0.25f to textColors[1],
+                        0.5f to textColors[2],
+                        0.75f to textColors[3],
+                        1f to textColors[0],
+                    ),
                     start = Offset(startX, 0f),
-                    end = Offset(startX + gradientWidth, 0f),
+                    end = Offset(startX + gradientWidth, size.height),
                     tileMode = TileMode.Repeated,
                 )
                 onDrawWithContent {
@@ -340,135 +495,86 @@ private fun GradientWordmark(dark: Boolean, animationTime: Float) {
     )
 }
 
-@Composable
-private fun AnimatedAboutBackground(
-    animationTime: Float,
-    colors: List<Color>,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier = modifier) {
-        drawGradientField(animationTime, colors, size, Offset.Zero)
+private val MIUIX_OS3_FRAGMENT_SHADER = """
+uniform float2 uResolution;
+uniform float uAnimTime;
+uniform float4 uBound;
+uniform float uTranslateY;
+uniform float3 uPoints[4];
+uniform float2 uPointsAnim[4];
+uniform float4 uColors[4];
+uniform float uAlphaMulti;
+uniform float uNoiseScale;
+uniform float uPointRadiusMulti;
+uniform float uSaturateOffset;
+uniform float uLightOffset;
 
-        drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0f to Color.White,
-                    0.68f to Color.White,
-                    1f to Color.Transparent,
-                ),
-            ),
-            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-        )
-    }
+float3 rgb2hsv(float3 c) {
+    float4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+    float4 p = mix(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+    float4 q = mix(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+    float d = q.x - min(q.w, q.y);
+    float e = 1.0e-10;
+    return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
 }
 
-private fun DrawScope.drawGradientField(
-    animationTime: Float,
-    colors: List<Color>,
-    fieldSize: androidx.compose.ui.geometry.Size,
-    sampleOrigin: Offset,
-) {
-
-    val strengthened = colors.map(::strengthenGradientColor)
-    val translucentPalette = strengthened.any { it.alpha < 0.8f }
-    val radius = fieldSize.maxDimension * GRADIENT_RADIUS_FRACTION
-    val motionTime = animationTime * BACKGROUND_SPEED
-
-    drawRect(
-        brush = Brush.linearGradient(
-            colors = strengthened.map { color ->
-                color.copy(
-                    alpha = if (translucentPalette) {
-                        color.alpha * 0.72f
-                    } else {
-                        0.58f
-                    },
-                )
-            },
-            start = Offset(-sampleOrigin.x, -sampleOrigin.y),
-            end = Offset(fieldSize.width - sampleOrigin.x, fieldSize.height - sampleOrigin.y),
-        ),
-    )
-
-    val centers = listOf(
-        Offset(
-            fieldSize.width * (0.18f + 0.10f * sin(motionTime)),
-            fieldSize.height * (0.20f + 0.08f * cos(motionTime * 0.8f)),
-        ),
-        Offset(
-            fieldSize.width * (0.82f + 0.10f * cos(motionTime * 0.9f)),
-            fieldSize.height * (0.78f + 0.10f * sin(motionTime * 0.7f)),
-        ),
-        Offset(
-            fieldSize.width * (0.22f + 0.12f * cos(motionTime * 0.65f)),
-            fieldSize.height * (0.80f + 0.08f * sin(motionTime * 0.85f)),
-        ),
-        Offset(
-            fieldSize.width * (0.80f + 0.12f * sin(motionTime * 0.72f)),
-            fieldSize.height * (0.20f + 0.08f * cos(motionTime * 0.62f)),
-        ),
-    )
-    centers.forEachIndexed { index, center ->
-        val color = strengthened[index % strengthened.size]
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    color.copy(
-                        alpha = if (translucentPalette) {
-                            color.alpha * 0.96f
-                        } else {
-                            0.88f
-                        },
-                    ),
-                    color.copy(alpha = 0f),
-                ),
-                center = center - sampleOrigin,
-                radius = radius,
-            ),
-            center = center - sampleOrigin,
-            radius = radius,
-        )
-    }
+float3 hsv2rgb(float3 c) {
+    float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+    float3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
 }
 
-private fun strengthenGradientColor(color: Color): Color {
-    val average = (color.red + color.green + color.blue) / 3f
-    return Color(
-        red = (average + (color.red - average) * GRADIENT_SATURATION - GRADIENT_BRIGHTNESS_OFFSET).coerceIn(0f, 1f),
-        green = (average + (color.green - average) * GRADIENT_SATURATION - GRADIENT_BRIGHTNESS_OFFSET).coerceIn(0f, 1f),
-        blue = (average + (color.blue - average) * GRADIENT_SATURATION - GRADIENT_BRIGHTNESS_OFFSET).coerceIn(0f, 1f),
-        alpha = color.alpha,
-    )
+float hash2(float2 p) {
+    float3 p3 = fract(float3(p.x, p.y, p.x) * 0.13);
+    p3 += dot(p3, p3.yzx + 3.333);
+    return fract((p3.x + p3.y) * p3.z);
 }
 
-private fun animatedGradientColors(animationTime: Float, dark: Boolean): List<Color> {
-    return interpolatePalettes(if (dark) DarkPalettes else LightPalettes, animationTime)
+float perlin(float2 x) {
+    float2 i = floor(x);
+    float2 f = fract(x);
+    float a = hash2(i);
+    float b = hash2(i + float2(1.0, 0.0));
+    float c = hash2(i + float2(0.0, 1.0));
+    float d = hash2(i + float2(1.0, 1.0));
+    float2 u = f * f * (3.0 - 2.0 * f);
+    return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
 }
 
-private fun interpolatePalettes(palettes: List<List<Color>>, animationTime: Float): List<Color> {
-    val segmentValue = animationTime / COLOR_INTERPOLATION_SECONDS
-    val segment = floor(segmentValue).toInt() % 4
-    val rawProgress = segmentValue - floor(segmentValue)
-    val progress = rawProgress * rawProgress * (3f - 2f * rawProgress)
-    val start = when (segment) {
-        0 -> palettes[1]; 1 -> palettes[0]; 2 -> palettes[1]; else -> palettes[2]
-    }
-    val end = when (segment) {
-        0 -> palettes[0]; 1 -> palettes[1]; 2 -> palettes[2]; else -> palettes[1]
-    }
-    return start.indices.map { index ->
-        lerp(start[index], end[index], progress)
-    }
+float gradientNoise(float2 uv) {
+    return fract(52.9829189 * fract(dot(uv, float2(0.06711056, 0.00583715))));
 }
 
-private val LightPalettes = listOf(
-    listOf(Color(1f, 0.90f, 0.94f), Color(1f, 0.84f, 0.89f), Color(0.97f, 0.73f, 0.82f), Color(0.64f, 0.65f, 0.98f)),
-    listOf(Color(0.58f, 0.74f, 1f), Color(1f, 0.90f, 0.93f), Color(0.74f, 0.76f, 1f), Color(0.97f, 0.77f, 0.84f)),
-    listOf(Color(0.98f, 0.86f, 0.90f), Color(0.60f, 0.73f, 0.98f), Color(0.92f, 0.93f, 1f), Color(0.56f, 0.69f, 1f)),
-)
+float4 mixBlob(float4 color, float4 source, float2 uv, float2 point, float radius) {
+    float4 premultiplied = float4(source.rgb * source.a, source.a);
+    float pct = 1.0 - smoothstep(0.0, radius, distance(uv, point));
+    color.rgb = mix(color.rgb, premultiplied.rgb, pct);
+    color.a = mix(color.a, premultiplied.a, pct);
+    return color;
+}
 
-private val DarkPalettes = listOf(
-    listOf(Color(0.20f, 0.06f, 0.88f, 0.40f), Color(0.30f, 0.14f, 0.55f, 0.50f), Color(0f, 0.64f, 0.96f, 0.50f), Color(0.11f, 0.16f, 0.83f, 0.40f)),
-    listOf(Color(0.07f, 0.15f, 0.79f, 0.50f), Color(0.62f, 0.21f, 0.67f, 0.50f), Color(0.06f, 0.25f, 0.84f, 0.50f), Color(0f, 0.20f, 0.78f, 0.50f)),
-    listOf(Color(0.58f, 0.30f, 0.74f, 0.40f), Color(0.27f, 0.18f, 0.60f, 0.50f), Color(0.66f, 0.26f, 0.62f, 0.50f), Color(0.12f, 0.16f, 0.70f, 0.60f)),
-)
+half4 main(float2 fragCoord) {
+    float2 normalizedUv = float2(fragCoord.x / uResolution.x, 1.0 - fragCoord.y / uResolution.y);
+    float2 uv = normalizedUv - float2(0.0, uTranslateY);
+    uv = (uv - uBound.xy) / uBound.zw;
+
+    float noiseValue = perlin(normalizedUv * uNoiseScale + float2(-uAnimTime, -uAnimTime));
+    float4 color = float4(0.0);
+    color = mixBlob(color, uColors[0], uv, uPointsAnim[0], uPoints[0].z * uPointRadiusMulti);
+    color = mixBlob(color, uColors[1], uv, uPointsAnim[1], uPoints[1].z * uPointRadiusMulti);
+    color = mixBlob(color, uColors[2], uv, uPointsAnim[2], uPoints[2].z * uPointRadiusMulti);
+    color = mixBlob(color, uColors[3], uv, uPointsAnim[3], uPoints[3].z * uPointRadiusMulti);
+
+    float oppositeNoise = smoothstep(0.0, 1.0, noiseValue);
+    color.rgb /= max(color.a, 0.0001);
+    float3 hsv = rgb2hsv(color.rgb);
+    hsv.y = mix(hsv.y, 0.0, oppositeNoise * uSaturateOffset);
+    color.rgb = hsv2rgb(hsv);
+    color.rgb += oppositeNoise * uLightOffset;
+
+    color.a = clamp(color.a, 0.0, 1.0) * uAlphaMulti;
+    color += (1.0 / 255.0) * gradientNoise(fragCoord) - (0.5 / 255.0);
+    return half4(color.rgb * color.a, color.a);
+}
+"""
+
