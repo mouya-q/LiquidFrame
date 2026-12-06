@@ -298,16 +298,16 @@ class ConfigActivity : ComponentActivity() {
         var currentPage by remember { mutableStateOf(LiquidPage.Home) }
 
         var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-        var writeStatus by remember { mutableStateOf(ConfigStore.lastWriteStatus()) }
+        var writeStatus by remember { mutableStateOf(ConfigStore.lastWriteStatus().let { if (it == "尚未写入") "配置状态待确认" else it }) }
         val writeFailed = writeStatus.contains("失败") || writeStatus.contains("检查")
         val writeCleared = writeStatus.startsWith("已清除")
         val writeSaving = writeStatus == "等待同步"
-        val writePending = writeStatus == "尚未写入" || writeCleared || writeSaving
+        val writePending = writeStatus == "配置状态待确认" || writeCleared || writeSaving
         val writeStatusLabel = when {
             writeFailed -> "需检查"
             writeCleared -> "已清除"
             writeSaving -> "同步中"
-            writePending -> "未写入"
+            writePending -> "待确认"
             else -> "已同步"
         }
         val writeStatusColor = when {
