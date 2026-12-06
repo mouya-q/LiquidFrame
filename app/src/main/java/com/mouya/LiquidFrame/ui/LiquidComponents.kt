@@ -117,11 +117,13 @@ fun MaterialPresetTile(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
-    val swatchColors = when (variant) {
-        1 -> listOf(Color(0xFFE4F4FF), Color(0xFF4AA8F3), Color(0xFFF6FBFF))
-        2 -> listOf(Color(0xFFF3EAFE), Color(0xFFA4A8E8), Color(0xFFE3EDFF))
-        3 -> listOf(Color(0xFF1C2942), Color(0xFF4776A7), Color(0xFF111A2B))
-        else -> listOf(Color(0xFFEAF3FF), Color(0xFFA9C9EC), Color(0xFFF4EDFF))
+    val swatchColors = remember(variant) {
+        when (variant) {
+            1 -> listOf(Color(0xFFE4F4FF), Color(0xFF4AA8F3), Color(0xFFF6FBFF))
+            2 -> listOf(Color(0xFFF3EAFE), Color(0xFFA4A8E8), Color(0xFFE3EDFF))
+            3 -> listOf(Color(0xFF1C2942), Color(0xFF4776A7), Color(0xFF111A2B))
+            else -> listOf(Color(0xFFEAF3FF), Color(0xFFA9C9EC), Color(0xFFF4EDFF))
+        }
     }
     val container by animateColorAsState(
         targetValue = if (selected) LiquidColors.blue.copy(alpha = 0.10f)
