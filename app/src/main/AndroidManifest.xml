@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- miuix-blur declares minSdk 33 because its shaders need RuntimeShader (API 33).
+         Glass rendering is already gated on TIRAMISU at runtime, and everything below
+         that falls back to plain surfaces, so the module still installs on 26. -->
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
     <application
         android:allowBackup="false"
         android:label="LiquidFrame"

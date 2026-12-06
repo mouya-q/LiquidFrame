@@ -489,7 +489,7 @@ class ConfigActivity : ComponentActivity() {
             LiquidBackdropProvider(Modifier.fillMaxSize(), image = backdropPhoto) {
                 // Miuix hosts dropdown popups in its Scaffold's popup host; without one
                 // the glass panels would be composed but never drawn.
-                MiuixScaffold(containerColor = Color.Transparent) { _ ->
+                MiuixScaffold(containerColor = ComposeColor.Transparent) { _ ->
                 Box(Modifier.fillMaxSize()) {
                     LiquidPageTransition(
                         page = currentPage,
