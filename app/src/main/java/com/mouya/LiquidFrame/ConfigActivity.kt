@@ -333,7 +333,8 @@ class ConfigActivity : ComponentActivity() {
         var enabled by remember { mutableStateOf(ConfigStore.isEnabled()) }
         var capsuleEnabled by remember { mutableStateOf(ConfigStore.capsuleEnabled()) }
         var capsulePos by remember { mutableStateOf(ConfigStore.capsulePos()) }
-        var capsuleModel by remember { mutableStateOf(ConfigStore.capsuleModel()) }
+        val capsuleModelState = rememberTextFieldState(initialText = ConfigStore.capsuleModel())
+        val capsuleModel = capsuleModelState.text.toString()
         var capsuleModelEnabled by remember { mutableStateOf(capsuleModel.isNotEmpty()) }
         var capsuleShowDatetime by remember { mutableStateOf(ConfigStore.capsuleShowDatetime()) }
         var capsuleShowExif by remember { mutableStateOf(ConfigStore.capsuleShowExif()) }
@@ -525,7 +526,7 @@ class ConfigActivity : ComponentActivity() {
             depth = d.depthEffect
             capsuleEnabled = true
             capsulePos = "left"
-            capsuleModel = ""
+            capsuleModelState.edit { replace(0, length, "") }
             capsuleModelEnabled = false
             capsuleShowDatetime = true
             capsuleShowExif = true
@@ -1147,9 +1148,11 @@ class ConfigActivity : ComponentActivity() {
                                         exit = shrinkVertically() + fadeOut(),
                                     ) {
                                         MiuixTextField(
-                                            value = capsuleModel,
-                                            onValueChange = { if (it.length <= 32) capsuleModel = it },
-                                            singleLine = true,
+                                            state = capsuleModelState,
+                                            lineLimits = TextFieldLineLimits.SingleLine,
+                                            inputTransformation = InputTransformation {
+                                                if (length > 32) revertAllChanges()
+                                            },
                                             label = "设备名称",
                                             useLabelAsPlaceholder = true,
                                             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
