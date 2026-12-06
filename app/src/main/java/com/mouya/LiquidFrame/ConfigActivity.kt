@@ -507,7 +507,7 @@ class ConfigActivity : ComponentActivity() {
                             Toast.makeText(context, "请先输入预设名称", Toast.LENGTH_SHORT).show()
                             return@TextButton
                         }
-                        if (cleanName in setOf("Softglass", "Edge Clear", "Edge Soft", "Night Clear")) {
+                        if (cleanName.lowercase(Locale.ROOT) in setOf("softglass", "edge clear", "edge soft", "night clear")) {
                             Toast.makeText(context, "这个名称属于内置预设，请换一个名称", Toast.LENGTH_SHORT).show()
                             return@TextButton
                         }
