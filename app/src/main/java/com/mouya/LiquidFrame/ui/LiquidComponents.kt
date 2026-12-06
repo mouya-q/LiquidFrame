@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -110,10 +111,17 @@ fun MaterialPresetTile(
     title: String,
     subtitle: String,
     selected: Boolean,
+    variant: Int = 0,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
+    val swatchColors = when (variant) {
+        1 -> listOf(Color(0xFFE4F4FF), Color(0xFF4AA8F3), Color(0xFFF6FBFF))
+        2 -> listOf(Color(0xFFF3EAFE), Color(0xFFA4A8E8), Color(0xFFE3EDFF))
+        3 -> listOf(Color(0xFF1C2942), Color(0xFF4776A7), Color(0xFF111A2B))
+        else -> listOf(Color(0xFFEAF3FF), Color(0xFFA9C9EC), Color(0xFFF4EDFF))
+    }
     val container by animateColorAsState(
         targetValue = if (selected) LiquidColors.blue.copy(alpha = 0.10f)
         else MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.48f),
@@ -140,30 +148,63 @@ fun MaterialPresetTile(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = textPrimary(),
-            )
-            if (selected) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        title,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textPrimary(),
+                        maxLines = 1,
+                    )
+                    if (selected) {
+                        Text(
+                            "✓",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LiquidColors.blue,
+                        )
+                    }
+                }
                 Text(
-                    "✓",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = LiquidColors.blue,
+                    subtitle,
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    color = textSecondary(),
+                    maxLines = 2,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(width = 42.dp, height = 30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.linearGradient(swatchColors))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.46f), RoundedCornerShape(10.dp)),
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(5.dp)
+                        .fillMaxWidth(0.62f)
+                        .height(3.dp)
+                        .clip(Capsule())
+                        .background(Color.White.copy(alpha = 0.88f)),
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(5.dp)
+                        .size(13.dp, 6.dp)
+                        .clip(Capsule())
+                        .background(Color.White.copy(alpha = 0.26f)),
                 )
             }
         }
-        Text(
-            subtitle,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            color = textSecondary(),
-            maxLines = 2,
-        )
     }
 }
 
