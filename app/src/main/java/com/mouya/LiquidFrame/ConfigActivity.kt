@@ -566,13 +566,19 @@ class ConfigActivity : ComponentActivity() {
                 MiuixScaffold(
                     containerColor = ComposeColor.Transparent,
                     bottomBar = {
-                        GlassBottomBar(
-                            currentPage = currentPage,
-                            onPageSelected = { currentPage = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 8.dp),
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            GlassBottomBar(
+                                currentPage = currentPage,
+                                onPageSelected = { currentPage = it },
+                                modifier = Modifier
+                                    .widthIn(max = 620.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                            )
+                        }
                     },
                 ) { paddingValues ->
                 Box(
