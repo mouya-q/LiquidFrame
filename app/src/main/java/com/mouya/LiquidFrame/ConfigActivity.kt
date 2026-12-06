@@ -1234,7 +1234,7 @@ class ConfigActivity : ComponentActivity() {
                                 OverlayDialog(
                                     show = clearLogsDialog,
                                     title = "清空运行日志？",
-                                    summary = "将删除当前 LiquidFrame 日志文件。此操作不会更改模块配置或自定义预设。",
+                                    summary = "清空当前缓存，并隐藏清理时间点之前的日志记录。不会更改模块配置或自定义预设。",
                                     onDismissRequest = { clearLogsDialog = false },
                                 ) {
                                     Row(
@@ -1250,14 +1250,16 @@ class ConfigActivity : ComponentActivity() {
                                             text = "清空日志",
                                             onClick = {
                                                 logScope.launch {
-                                                    val ok = withContext(Dispatchers.IO) { LFLogger.clear() }
-                                                    if (ok) {
+                                                    val cleared = runCatching {
+                                                        withContext(Dispatchers.IO) { LFLogger.clear() }
+                                                    }.isSuccess
+                                                    if (cleared) {
                                                         logText = emptyList()
                                                         logRefreshId++
                                                     }
                                                     Toast.makeText(
                                                         this@ConfigActivity,
-                                                        if (ok) "日志已清空" else "清空失败，请检查文件权限",
+                                                        if (cleared) "日志已清空" else "清空失败，请重试",
                                                         Toast.LENGTH_SHORT,
                                                     ).show()
                                                     clearLogsDialog = false
