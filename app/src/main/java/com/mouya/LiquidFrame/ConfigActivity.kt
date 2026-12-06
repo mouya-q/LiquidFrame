@@ -98,6 +98,7 @@ import com.mouya.LiquidFrame.ui.LiquidColors
 import com.mouya.LiquidFrame.ui.LiquidPage
 import com.mouya.LiquidFrame.ui.LiquidPageTransition
 import com.mouya.LiquidFrame.ui.LiquidSliderRow
+import com.mouya.LiquidFrame.ui.LiquidDropdownRow
 import com.mouya.LiquidFrame.ui.LiquidToggleRow
 import com.mouya.LiquidFrame.ui.SettingDivider
 import com.mouya.LiquidFrame.ui.SettingDropdownRow
