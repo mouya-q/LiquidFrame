@@ -728,7 +728,7 @@ class ConfigActivity : ComponentActivity() {
                                         )
                                     }
                                     StatusPill(
-                                        text = if (enabled) "运行中" else "已停用",
+                                        text = if (enabled) "已启用" else "已停用",
                                         color = if (enabled) LiquidColors.success else LiquidColors.warning,
                                     )
                                 }
