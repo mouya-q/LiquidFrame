@@ -19,8 +19,8 @@ android {
         applicationId "com.mouya.LiquidFrame"
         minSdk 26
         targetSdk 35
-        versionCode 46
-        versionName "2.3.5"
+        versionCode 48
+        versionName "2.4.0"
     }
 
     signingConfigs {
@@ -66,17 +66,23 @@ android {
 dependencies {
     compileOnly 'de.robv.android.xposed:api:82'
     compileOnly 'androidx.annotation:annotation:1.9.1'
-
-    implementation 'androidx.activity:activity-compose:1.9.3'
-    implementation 'androidx.compose.foundation:foundation:1.7.6'
-    implementation 'androidx.compose.ui:ui:1.7.6'
-    implementation 'androidx.compose.ui:ui-graphics:1.7.6'
-    implementation 'androidx.compose.material3:material3:1.3.1'
-    implementation 'androidx.compose.material:material-icons-core:1.7.6'
-    implementation 'androidx.compose.material:material-icons-extended:1.7.6'
+    implementation 'androidx.activity:activity-compose:1.12.3'
+    implementation 'androidx.compose.foundation:foundation:1.13.1'
+    implementation 'androidx.compose.ui:ui:1.13.1'
+    implementation 'androidx.compose.ui:ui-graphics:1.13.1'
+    implementation 'androidx.compose.material3:material3:1.5.0'
+    implementation 'androidx.compose.material:material-icons-core:1.7.8'
+    implementation 'androidx.compose.material:material-icons-extended:1.7.8'
     implementation 'androidx.core:core:1.13.0'
-
     implementation 'io.github.kyant0:backdrop:2.0.0'
     implementation 'io.github.kyant0:shapes:1.2.0'
     implementation 'io.github.kyant0:capsule:2.1.3'
+
+    // Miuix renders the HyperOS look for the settings UI. It ships against Compose
+    // Multiplatform, which resolves to the same androidx.compose artifacts on Android,
+    // so the existing androidx.compose imports keep working unchanged.
+    implementation "top.yukonga.miuix.kmp:miuix-ui-android:$miuixVersion"
+    implementation "top.yukonga.miuix.kmp:miuix-preference-android:$miuixVersion"
+    implementation "top.yukonga.miuix.kmp:miuix-glass-android:$miuixVersion"
+    implementation "top.yukonga.miuix.kmp:miuix-icons-symbol-android:$miuixVersion"
 }

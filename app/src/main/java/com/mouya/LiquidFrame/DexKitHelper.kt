@@ -63,6 +63,15 @@ object DexKitHelper {
     @Volatile
     private var recorderSnapshotNames: List<Pair<String, String>> = emptyList()
 
+    // Set from handleLoadPackage: the host camera APK + splits, so the DEX
+    // scan never depends on the camera Application existing yet.
+    @Volatile
+    private var hostApkPaths: List<String> = emptyList()
+
+    fun setHostApkPaths(paths: List<String>) {
+        if (paths.isNotEmpty()) hostApkPaths = paths
+    }
+
     fun init(context: Context) {
         if (scanStarted) return
         scanStarted = true
@@ -76,15 +85,21 @@ object DexKitHelper {
     fun initDeferred() {
         if (scanStarted) return
         scanStarted = true
-
         val thread = Thread({
-            val context = awaitApplication(CONTEXT_WAIT_MS)
-            if (context == null) {
-                log("no application context; using fallback hook names")
-                scanResult = DexScan.Found()
-                return@Thread
+            // handleLoadPackage hands us the host APK path directly; use it
+            // instead of waiting for the camera's Application to exist — on
+            // some builds it appears much later than the hooks install.
+            if (hostApkPaths.isNotEmpty()) {
+                runScanApkPaths(hostApkPaths)
+            } else {
+                val context = awaitApplication(CONTEXT_WAIT_MS)
+                if (context == null) {
+                    log("no application context; using fallback hook names")
+                    scanResult = DexScan.Found()
+                    return@Thread
+                }
+                runScan(context)
             }
-            runScan(context)
         }, "LiquidFrame-DexScan")
         thread.isDaemon = true
         thread.priority = Thread.MIN_PRIORITY
@@ -143,70 +158,76 @@ object DexKitHelper {
                 scanResult = DexScan.Found()
                 return
             }
-            val started = System.currentTimeMillis()
-            val found = DexScan.scan(apks)
-            scanResult = found
-            log(
-                "dex scan: ${apks.size} apk(s), " +
-                        "${found.canvasWrappers.size} wrapper candidate(s), " +
-                        "${found.compositeClasses.size} composite candidate(s) in " +
-                        "${System.currentTimeMillis() - started}ms"
-            )
-
-            canvasWrapperName = pick(found.canvasWrappers)
-            compositeClassName = pick(found.compositeClasses)
-
-            captureRecordName = pick(found.captureRecords)?.also { name ->
-                capturePlan = found.recordClassesFirstPlan[name]
-            }
-
-            val receiver = found.captureReceivers.firstOrNull { candidate ->
-                val loader = classLoader
-                loader != null && load(candidate.owner, loader) != null
-            }
-            captureReceiverOwner = receiver?.owner
-            captureReceiverMethod = receiver?.method
-            captureReceiverParams = receiver?.paramCount
-
-            val deep = found.deepTargets
-            dataInterfaceName = deep.dataInterface
-            byteDataImplName = deep.byteDataImpl
-            taskDataClassName = deep.taskDataClass
-            taskJpegSetterName = deep.taskJpegSetter?.method
-            taskJpegFillerName = deep.taskJpegFiller?.method
-            encodeHelperNames = deep.bitmapEncodeHelpers.map { it.owner to it.method }
-            recorderSnapshotNames = deep.recorderSnapshots.map { it.owner to it.method }
-            log(
-                "deep targets: dataIface=${deep.dataInterface ?: "none"}" +
-                        " byteImpl=${deep.byteDataImpl ?: "none"}" +
-                        " task=${deep.taskDataClass ?: "none"}" +
-                        " setter=${deep.taskJpegSetter?.method ?: "?"}" +
-                        " filler=${deep.taskJpegFiller?.method ?: "?"}" +
-                        " encoders=${deep.bitmapEncodeHelpers.size}" +
-                        " recorders=${deep.recorderSnapshots.size}"
-            )
-
-            val receiverLabel = if (receiver != null) {
-                receiver.owner + "#" + receiver.method
-            } else {
-                "none"
-            }
-            val planLabel = capturePlan?.let { p ->
-                "focal=" + p.focal + ",aperture=" + p.aperture +
-                        ",exposure=" + p.exposure + ",iso=" + p.iso +
-                        ",time=" + p.time + ",loc=" + p.location
-            } ?: "none"
-            log(
-                "resolved wrapper=" + (canvasWrapperName ?: "none") +
-                        " composite=" + (compositeClassName ?: "none") +
-                        " captureRecord=" + (captureRecordName ?: "none") +
-                        " receiver=" + receiverLabel +
-                        " plan=" + planLabel
-            )
+            applyScanResult(DexScan.scan(apks), apks)
         } catch (t: Throwable) {
             log("dex scan failed: ${t.javaClass.simpleName}: ${t.message}")
             scanResult = DexScan.Found()
         }
+    }
+
+    private fun runScanApkPaths(paths: List<String>) {
+        try {
+            applyScanResult(DexScan.scan(paths), paths)
+        } catch (t: Throwable) {
+            log("dex scan failed: ${t.javaClass.simpleName}: ${t.message}")
+            scanResult = DexScan.Found()
+        }
+    }
+
+    private fun applyScanResult(found: DexScan.Found, apks: List<String>) {
+        scanResult = found
+        canvasWrapperName = pick(found.canvasWrappers)
+        compositeClassName = pick(found.compositeClasses)
+        captureRecordName = pick(found.captureRecords)?.also { name ->
+            capturePlan = found.recordClassesFirstPlan[name]
+        }
+        val receiver = found.captureReceivers.firstOrNull { candidate ->
+            val loader = classLoader
+            loader != null && load(candidate.owner, loader) != null
+        }
+        captureReceiverOwner = receiver?.owner
+        captureReceiverMethod = receiver?.method
+        captureReceiverParams = receiver?.paramCount
+        val deep = found.deepTargets
+        dataInterfaceName = deep.dataInterface
+        byteDataImplName = deep.byteDataImpl
+        taskDataClassName = deep.taskDataClass
+        taskJpegSetterName = deep.taskJpegSetter?.method
+        taskJpegFillerName = deep.taskJpegFiller?.method
+        encodeHelperNames = deep.bitmapEncodeHelpers.map { it.owner to it.method }
+        recorderSnapshotNames = deep.recorderSnapshots.map { it.owner to it.method }
+        log(
+            "dex scan: ${apks.size} apk(s), " +
+                    "${found.canvasWrappers.size} wrapper candidate(s), " +
+                    "${found.compositeClasses.size} composite candidate(s), " +
+                    "records=${found.captureRecords.size}, receivers=${found.captureReceivers.size}"
+        )
+        log(
+            "deep targets: dataIface=${deep.dataInterface ?: "none"}" +
+                    " byteImpl=${deep.byteDataImpl ?: "none"}" +
+                    " task=${deep.taskDataClass ?: "none"}" +
+                    " setter=${deep.taskJpegSetter?.method ?: "?"}" +
+                    " filler=${deep.taskJpegFiller?.method ?: "?"}" +
+                    " encoders=${deep.bitmapEncodeHelpers.size}" +
+                    " recorders=${deep.recorderSnapshots.size}"
+        )
+        val receiverLabel = if (receiver != null) {
+            receiver.owner + "#" + receiver.method
+        } else {
+            "none"
+        }
+        val planLabel = capturePlan?.let { p ->
+            "focal=" + p.focal + ",aperture=" + p.aperture +
+                    ",exposure=" + p.exposure + ",iso=" + p.iso +
+                    ",time=" + p.time + ",loc=" + p.location
+        } ?: "none"
+        log(
+            "resolved wrapper=" + (canvasWrapperName ?: "none") +
+                    " composite=" + (compositeClassName ?: "none") +
+                    " captureRecord=" + (captureRecordName ?: "none") +
+                    " receiver=" + receiverLabel +
+                    " plan=" + planLabel
+        )
     }
 
     private fun pick(names: Collection<String>): String? {

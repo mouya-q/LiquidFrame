@@ -290,6 +290,14 @@ object WatermarkHooks {
     fun install(param: XC_LoadPackage.LoadPackageParam) {
         log("install: begin, packageName=${param.packageName}")
         DexKitHelper.setClassLoader(param.classLoader)
+        // Feed the host camera APK path up front: the scan must not depend on
+        // the camera Application existing — on some builds currentApplication()
+        // stays null for seconds, which used to kill the whole DEX scan.
+        val hostPaths = buildList {
+            param.appInfo?.sourceDir?.let { add(it) }
+            param.appInfo?.splitSourceDirs?.forEach { it?.let(::add) }
+        }
+        DexKitHelper.setHostApkPaths(hostPaths)
         DexKitHelper.initDeferred()
         installCapturePipeline(param.classLoader)
 

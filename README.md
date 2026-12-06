@@ -19,7 +19,7 @@ This project is not affiliated with or endorsed by Xiaomi, Leica or Apple.
 - Replaces the stock watermark on supported camera paths.
 - Reads device, time, exposure and location data from the current capture record. Missing fields are omitted.
 - Renders refraction, dispersion, blur and edge effects on the CPU.
-- Includes a Compose settings screen and a material gallery app.
+- Includes a Compose settings screen built on Miuix, the HyperOS design system.
 
 ## Preview
 
@@ -40,11 +40,6 @@ These images were rendered off-device with `docs/RenderSamples.kt`; they are not
 - LSPosed or a framework compatible with Xposed API 82
 - Root access
 
-**Gallery (`gallery/`)**
-
-- Android 13 (API 33) or later
-- No root or LSPosed required
-
 ## Install
 
 1. Install the module APK.
@@ -59,17 +54,16 @@ Camera internals vary by release, so compatibility with every camera version is 
 Use JDK 21 and Android SDK Platform 37.
 
 ```bash
-./gradlew :app:assembleDebug :gallery:assembleDebug
+./gradlew :app:assembleDebug
 ```
 
-APKs are written to `app/build/outputs/apk/` and `gallery/build/outputs/apk/`.
+The APK is written to `app/build/outputs/apk/`.
 
 See [SIGNING_SETUP.md](SIGNING_SETUP.md) for release signing.
 
 ## Repository
 
 - `app/` — LSPosed module, settings UI and CPU material renderer
-- `gallery/` — material gallery and real-time rendering components
 - `tools/` — camera APK / DEX analysis and matcher checks
 - `docs/` — off-device render samples
 

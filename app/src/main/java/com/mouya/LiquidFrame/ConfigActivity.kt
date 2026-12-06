@@ -39,7 +39,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -58,6 +57,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,7 +96,6 @@ import com.mouya.LiquidFrame.ui.GlassCard
 import com.mouya.LiquidFrame.ui.LiquidBackdropProvider
 import com.mouya.LiquidFrame.ui.LiquidColors
 import com.mouya.LiquidFrame.ui.LiquidPage
-import com.mouya.LiquidFrame.ui.LiquidMenuPanel
 import com.mouya.LiquidFrame.ui.LiquidPageTransition
 import com.mouya.LiquidFrame.ui.LiquidSliderRow
 import com.mouya.LiquidFrame.ui.LiquidToggleRow
@@ -102,7 +104,6 @@ import com.mouya.LiquidFrame.ui.SettingDropdownRow
 import com.mouya.LiquidFrame.ui.SettingRow
 import com.mouya.LiquidFrame.ui.SettingSection
 import com.mouya.LiquidFrame.ui.StatusPill
-import com.mouya.LiquidFrame.ui.ValuePill
 import com.mouya.LiquidFrame.ui.bgPrimary
 import com.mouya.LiquidFrame.ui.isDark
 import com.mouya.LiquidFrame.ui.textPrimary
@@ -178,7 +179,13 @@ class ConfigActivity : ComponentActivity() {
                 onBackground = LiquidColors.lightTextPrimary,
                 onSurface = LiquidColors.lightTextPrimary,
             )
-            MaterialTheme(colorScheme = colors) { LiquidFrameDashboard() }
+            MaterialTheme(colorScheme = colors) {
+                // Miuix glass components read MiuixTheme.colorScheme; without this
+                // provider they fall back to a light-only palette in dark mode.
+                MiuixTheme(colors = if (isDark()) miuixDarkColorScheme() else miuixLightColorScheme()) {
+                    LiquidFrameDashboard()
+                }
+            }
         }
     }
 
@@ -278,7 +285,6 @@ class ConfigActivity : ComponentActivity() {
         var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
         var writeStatus by remember { mutableStateOf(ConfigStore.lastWriteStatus()) }
         val initial = remember { ConfigStore.glassParams() }
-        var presetMenuExpanded by remember { mutableStateOf(false) }
         var savePresetDialog by remember { mutableStateOf(false) }
         var clearConfigDialog by remember { mutableStateOf(false) }
         var presetName by remember { mutableStateOf("") }
@@ -477,7 +483,13 @@ class ConfigActivity : ComponentActivity() {
         }
 
         Box(Modifier.fillMaxSize()) {
-            LiquidBackdropProvider(Modifier.fillMaxSize()) {
+            // backdropRevision keys the recomposition: basePhoto is a plain
+            // field, so replacing it must be signalled through this state.
+            val backdropPhoto = remember(backdropRevision.intValue) { basePhoto }
+            LiquidBackdropProvider(Modifier.fillMaxSize(), image = backdropPhoto) {
+                // Miuix hosts dropdown popups in its Scaffold's popup host; without one
+                // the glass panels would be composed but never drawn.
+                MiuixScaffold(containerColor = Color.Transparent) { _ ->
                 Box(Modifier.fillMaxSize()) {
                     LiquidPageTransition(
                         page = currentPage,
@@ -560,53 +572,29 @@ class ConfigActivity : ComponentActivity() {
                             }
 
                             SettingSection("材质预设", collapsible = true, initiallyExpanded = true) {
-                                Box {
-                                    SettingRow(
-                                        title = "当前材质",
-                                        subtitle = "选择内置风格或载入已保存的自定义预设",
-                                        trailing = { ValuePill(presetLabel, presetMenuExpanded) },
-                                        onClick = { presetMenuExpanded = !presetMenuExpanded },
-                                    )
-                                    if (presetMenuExpanded) {
-                                        androidx.compose.ui.window.Popup(
-                                            alignment = Alignment.TopEnd,
-                                            onDismissRequest = { presetMenuExpanded = false },
-                                            properties = androidx.compose.ui.window.PopupProperties(focusable = true),
-                                        ) {
-                                            val entrance = remember {
-                                                androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true }
-                                            }
-                                            androidx.compose.animation.AnimatedVisibility(
-                                                visibleState = entrance,
-                                                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(110)) +
-                                                    androidx.compose.animation.scaleIn(
-                                                        initialScale = 0.9f,
-                                                        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.75f, stiffness = 620f),
-                                                    ),
-                                                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(80)),
-                                            ) {
-                                                LiquidMenuPanel(
-                                                    options = buildList {
-                                                        add("Softglass" to "Softglass")
-                                                        add("Edge Clear" to "Edge Clear")
-                                                        add("Edge Soft" to "Edge Soft")
-                                                        add("Night Clear" to "Night Clear")
-                                                        ConfigStore.presetNames().forEach { add(it to it) }
-                                                    },
-                                                    selected = presetLabel,
-                                                    onSelected = { name ->
-                                                        when {
-                                                            name == "Softglass" || name == "Edge Clear" || name == "Edge Soft" || name == "Night Clear" -> applyBuiltInPreset(name)
-                                                            else -> ConfigStore.loadPreset(name)?.let { applyPresetValues(it); presetLabel = name }
-                                                        }
-                                                    },
-                                                    onDismiss = { presetMenuExpanded = false },
-                                                    modifier = Modifier.padding(top = 4.dp, end = 8.dp),
-                                                )
-                                            }
-                                        }
-                                    }
+                                // One list feeds the row, the selection and the lookup, so a
+                                // preset added later cannot desynchronise the index.
+                                val presetOptions = buildList {
+                                    add("Softglass")
+                                    add("Edge Clear")
+                                    add("Edge Soft")
+                                    add("Night Clear")
+                                    ConfigStore.presetNames().forEach { add(it) }
                                 }
+                                LiquidDropdownRow(
+                                    label = "当前材质",
+                                    subtitle = "选择内置风格或载入已保存的自定义预设",
+                                    options = presetOptions,
+                                    selectedIndex = presetOptions.indexOf(presetLabel).coerceAtLeast(0),
+                                    onSelected = { index ->
+                                        val name = presetOptions[index]
+                                        when {
+                                            name == "Softglass" || name == "Edge Clear" ||
+                                                name == "Edge Soft" || name == "Night Clear" -> applyBuiltInPreset(name)
+                                            else -> ConfigStore.loadPreset(name)?.let { applyPresetValues(it); presetLabel = name }
+                                        }
+                                    },
+                                )
                                 SettingDivider()
                                 SettingRow(
                                     title = "保存当前预设",
@@ -883,7 +871,7 @@ class ConfigActivity : ComponentActivity() {
                             LaunchedEffect(logRefreshId) {
                                 while (true) {
                                     logText = withContext(Dispatchers.IO) { LFLogger.readTail(200) }
-                                    kotlinx.coroutines.delay(1_500)
+                                    kotlinx.coroutines.delay(3_000)
                                 }
                             }
                             Column(
@@ -946,9 +934,9 @@ class ConfigActivity : ComponentActivity() {
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Column {
-                                            Text("日志文件", fontSize = 14.sp, color = textPrimary(), fontWeight = FontWeight.Medium)
+                                            Text("日志来源", fontSize = 14.sp, color = textPrimary(), fontWeight = FontWeight.Medium)
                                             Text(
-                                                LFLogger.filePath(),
+                                                "logcat -s LiquidFrame",
                                                 fontSize = 11.sp,
                                                 color = textSecondary(),
                                             )
@@ -995,10 +983,9 @@ class ConfigActivity : ComponentActivity() {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-
-                            .navigationBarsPadding()
                             .padding(horizontal = 24.dp, vertical = 8.dp),
                     )
+                }
                 }
             }
         }

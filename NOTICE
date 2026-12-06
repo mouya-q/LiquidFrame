@@ -9,7 +9,8 @@ projects, both licensed under the Apache License, Version 2.0:
     are adapted from this project's shader source and constants.
 
   - Miuix / compose-miuix-ui (https://github.com/compose-miuix-ui/miuix)
-    The companion app builds on this design system; its blur module supplies the
+    The settings screen builds on this design system. Its `miuix-glass` module
+    renders the bottom dock and the dropdown panels; `miuix-blur` supplies the
     backdrop capture engine and the specular rim model. The `lens()` and
     `vibrancy()` effects follow miuix's own example implementations.
 

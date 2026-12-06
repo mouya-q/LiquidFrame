@@ -28,7 +28,7 @@ jobs:
       - name: Build release APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease :gallery:assembleRelease --stacktrace --no-daemon
+          ./gradlew :app:assembleRelease --stacktrace --no-daemon
 
       - name: Verify the release APK is signed with the project key
         run: |
@@ -52,5 +52,4 @@ jobs:
           name: LiquidFrame-release
           path: |
             app/build/outputs/apk/release/*.apk
-            gallery/build/outputs/apk/release/*.apk
           if-no-files-found: error

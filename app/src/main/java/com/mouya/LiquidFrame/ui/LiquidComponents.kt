@@ -4,15 +4,12 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -30,16 +27,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,8 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.kyant.capsule.ContinuousRoundedRectangle
 import com.kyant.shapes.Capsule
 import java.util.Locale
@@ -327,116 +316,6 @@ fun StatusPill(text: String, color: Color) {
 }
 
 @Composable
-fun ValuePill(
-    text: String,
-    expanded: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val caretRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
-        label = "valuePillCaret",
-    )
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (isDark()) Color(0xFF2A2A2E) else Color(0xFFF2F2F7))
-            .padding(start = 12.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text,
-            color = LiquidColors.blue,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(3.dp))
-        Icon(
-            Icons.Filled.KeyboardArrowDown,
-            contentDescription = if (expanded) "收起菜单" else "展开菜单",
-            tint = if (expanded) LiquidColors.blue else textSecondary(),
-            modifier = Modifier
-                .size(16.dp)
-                .graphicsLayer { rotationZ = caretRotation },
-        )
-    }
-}
-
-@Composable
-fun LiquidMenuPanel(
-    options: List<Pair<String, String>>,
-    selected: String,
-    onSelected: (String) -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .shadow(20.dp, ContinuousRoundedRectangle(18.dp), ambientColor = Color.Black.copy(alpha = 0.22f), spotColor = Color.Black.copy(alpha = 0.22f))
-            .liquidBackdropBlur(
-                shape = ContinuousRoundedRectangle(18.dp),
-                blurRadius = 24.dp,
-                surfaceColor = surfaceColor().copy(alpha = if (isDark()) 0.84f else 0.78f),
-            )
-            .clip(ContinuousRoundedRectangle(18.dp))
-            .border(0.5.dp, separatorColor().copy(alpha = 0.6f), ContinuousRoundedRectangle(18.dp))
-            .widthIn(min = 190.dp)
-            .heightIn(max = 360.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 5.dp),
-    ) {
-        options.forEach { (value, label) ->
-            val active = value == selected
-            val rowInteraction = remember { MutableInteractionSource() }
-            val rowPressed by rowInteraction.collectIsPressedAsState()
-            val rowScale by animateFloatAsState(
-                targetValue = if (rowPressed) 0.97f else 1f,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = 1200f),
-                label = "menuItemPress",
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(ContinuousRoundedRectangle(12.dp))
-                    .background(
-                        if (active) LiquidColors.blue.copy(alpha = if (isDark()) 0.18f else 0.10f)
-                        else Color.Transparent,
-                    )
-                    .graphicsLayer {
-                        scaleX = rowScale
-                        scaleY = rowScale
-                    }
-                    .clickable(
-                        indication = null,
-                        interactionSource = rowInteraction,
-                    ) {
-                        onDismiss()
-                        onSelected(value)
-                    }
-                    .padding(start = 11.dp, end = 16.dp, top = 9.dp, bottom = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = if (active) "已选中" else null,
-                    tint = if (active) LiquidColors.blue else Color.Transparent,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    label,
-                    fontSize = 13.sp,
-                    color = if (active) textPrimary() else textSecondary(),
-                    fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 fun SettingDropdownRow(
     title: String,
     subtitle: String,
@@ -444,41 +323,14 @@ fun SettingDropdownRow(
     options: List<Pair<String, String>>,
     onSelected: (String) -> Unit,
 ) {
-    var expanded by remember(title) { mutableStateOf(false) }
-    Box {
-        SettingRow(
-            title = title,
-            subtitle = subtitle,
-            trailing = { ValuePill(selected, expanded) },
-            onClick = { expanded = !expanded },
-        )
-        if (expanded) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-
-                val entrance = remember {
-                    MutableTransitionState(false).apply { targetState = true }
-                }
-                AnimatedVisibility(
-                    visibleState = entrance,
-                    enter = fadeIn(tween(110)) + scaleIn(
-                        initialScale = 0.9f,
-                        animationSpec = spring(dampingRatio = 0.75f, stiffness = 620f),
-                    ),
-                    exit = fadeOut(tween(80)),
-                ) {
-                    LiquidMenuPanel(
-                        options = options,
-                        selected = selected,
-                        onSelected = onSelected,
-                        onDismiss = { expanded = false },
-                        modifier = Modifier.padding(top = 4.dp, end = 8.dp),
-                    )
-                }
-            }
-        }
-    }
+    // Miuix renders the panel and its spring; this row only maps the value/label pairs
+    // onto the index-based API it expects.
+    val values = options.map { it.first }
+    LiquidDropdownRow(
+        label = title,
+        subtitle = subtitle,
+        options = options.map { it.second },
+        selectedIndex = values.indexOf(selected).coerceAtLeast(0),
+        onSelected = { index -> onSelected(values[index]) },
+    )
 }

@@ -2,24 +2,18 @@ package com.mouya.LiquidFrame
 
 import android.util.Log
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.ThreadFactory
-import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 object LFLogger {
 
     private const val TAG = "LiquidFrame"
-    private const val LOG_FILE = "/data/local/tmp/lf_log.txt"
-    private const val MAX_FILE_SIZE = 512 * 1024
     private const val RING_CAPACITY = 2_000
     private const val MAX_READ_BYTES = 512 * 1024
 
@@ -30,14 +24,6 @@ object LFLogger {
     private val ring = ConcurrentLinkedQueue<String>()
     private val ringSize = AtomicInteger(0)
     private val timeFmt = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
-    private var lastRootAttemptMs = 0L
-
-    private val fileWriter = ThreadPoolExecutor(
-        1, 1, 0L, TimeUnit.MILLISECONDS,
-        ArrayBlockingQueue(512),
-        ThreadFactory { task -> Thread(task, "LiquidFrame-LogWriter").apply { isDaemon = true } },
-        ThreadPoolExecutor.DiscardOldestPolicy(),
-    )
 
     fun v(msg: String) = log(Level.VERBOSE, msg)
     fun d(msg: String) = log(Level.DEBUG, msg)
@@ -68,77 +54,46 @@ object LFLogger {
             ring.poll()
             ringSize.decrementAndGet()
         }
-        runCatching { fileWriter.execute { appendShared(line) } }
     }
 
-    private fun appendShared(line: String) {
-        val file = File(LOG_FILE)
-        try {
-            file.parentFile?.let { if (!it.exists()) it.mkdirs() }
-            if (!file.exists()) file.createNewFile()
-            if (file.length() > MAX_FILE_SIZE) {
-                val keep = file.readText().takeLast(MAX_FILE_SIZE / 2)
-                file.writeText(keep)
-            }
-            file.appendText(line + "\n")
-            return
-        } catch (t: Throwable) {
-            Log.w(TAG, "shared log write needs elevated access: ${t.javaClass.simpleName}")
-        }
-
-        val now = System.currentTimeMillis()
-        if (now - lastRootAttemptMs < 30_000L) return
-        lastRootAttemptMs = now
-        val setup = "mkdir -p /data/local/tmp && chmod 777 /data/local/tmp && touch '$LOG_FILE' && chmod 666 '$LOG_FILE'"
-        if (runSu(setup) == 0) {
-            try {
-                if (file.length() > MAX_FILE_SIZE) {
-                    val keep = file.readText().takeLast(MAX_FILE_SIZE / 2)
-                    file.writeText(keep)
-                }
-                file.appendText(line + "\n")
-            } catch (t: Throwable) {
-                Log.w(TAG, "shared log append failed after root setup: ${t.message}")
-            }
-        }
-    }
-
-    fun tail(n: Int = 500): List<String> {
+    private fun tail(n: Int = 500): List<String> {
         val all = ring.toList()
         return all.takeLast(n.coerceIn(1, RING_CAPACITY))
     }
 
-    fun readTail(n: Int = 200): List<String> {
+    // logcat lines carry no year; "MM-dd HH:mm:ss.SSS" orders correctly
+    // against the logcat prefix within a session, which is all clear() needs.
+    @Volatile
+    private var clearedAt: String? = null
 
-        runCatching { fileWriter.submit {}.get(2, TimeUnit.SECONDS) }
+    fun readTail(n: Int = 200): List<String> {
         val count = n.coerceIn(1, 2_000)
-        val direct = runCatching {
-            val file = File(LOG_FILE)
-            if (file.exists() && file.canRead()) file.readText().takeLast(MAX_READ_BYTES) else ""
-        }.getOrDefault("")
-        val content = if (direct.isNotBlank()) direct else {
-            runSuCapture("tail -n $count '$LOG_FILE'")
-                .ifBlank { LogHelper.readLog() }
-        }
-        if (content.isNotBlank()) return content.lineSequence().filter { it.isNotBlank() }.toList().takeLast(count)
+        // logcat is the only channel that survives process boundaries:
+        // SELinux blocks untrusted_app from writing /data/local/tmp, so the
+        // hook process records to logcat and this UI process dumps it via root.
+        val cutoff = clearedAt
+        val fromLogcat = runSuCapture("logcat -d -s $TAG")
+            .lineSequence()
+            .mapNotNull { raw ->
+                if (raw.length >= 18 && cutoff != null && raw.substring(0, 18) <= cutoff) {
+                    return@mapNotNull null
+                }
+                // "12-06 17:41:15.597 <pid> <tid> D LiquidFrame: msg" -> keep msg
+                val idx = raw.indexOf(": ")
+                if (idx < 0) null else raw.substring(idx + 2).trim()
+            }
+            .filter { it.isNotBlank() }
+            .toList()
+            .takeLast(count)
+        if (fromLogcat.isNotEmpty()) return fromLogcat
         return tail(count)
     }
 
     fun clear() {
-        runCatching { fileWriter.submit {}.get(2, TimeUnit.SECONDS) }
         ring.clear()
         ringSize.set(0)
-        LogHelper.clearLog()
-        try {
-            File(LOG_FILE).writeText("")
-        } catch (_: Throwable) {
-            runSu("mkdir -p /data/local/tmp && : > '$LOG_FILE' && chmod 666 '$LOG_FILE'")
-        }
+        clearedAt = timeFmt.format(Date())
     }
-
-    fun filePath(): String = LOG_FILE
-
-    private fun runSu(script: String): Int = executeSu(script, capture = false).first
 
     private fun runSuCapture(script: String): String {
         val (code, output) = executeSu(script, capture = true)

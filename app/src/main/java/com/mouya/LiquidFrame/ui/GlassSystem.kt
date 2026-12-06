@@ -21,8 +21,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -31,6 +33,8 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
+import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
@@ -45,21 +49,51 @@ import kotlin.math.tanh
 
 val LocalLiquidBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
+/**
+ * The same backdrop, expressed in Miuix's own blur type.
+ *
+ * Miuix glass components do not share kyant's `Backdrop` interface, so they cannot
+ * sample it directly. Both locals are fed from one recording: the Miuix layer forwards
+ * its draw call back into the kyant backdrop, which keeps a single source of truth for
+ * what is behind the glass.
+ */
+val LocalMiuixBackdrop = staticCompositionLocalOf<MiuixBackdrop?> { null }
+
 @Composable
 fun LiquidBackdropProvider(
     modifier: Modifier = Modifier,
+    image: android.graphics.Bitmap? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-
     val backdrop = rememberLayerBackdrop()
     val dark = isSystemInDarkTheme()
+    val imageBitmap = image?.let { remember(it) { it.asImageBitmap() } }
+    val miuixBackdrop = rememberMiuixLayerBackdrop(
+        onDraw = {
+            // Forward into the kyant recording so both glass systems sample the same
+            // pixels; drawing the photo twice would double the capture cost.
+            with(backdrop) {
+                drawBackdrop(density = this@rememberMiuixLayerBackdrop)
+            }
+        },
+    )
     Box(modifier.fillMaxSize()) {
-
-        val base = if (dark) Color(0xFF0B0B0D) else Color(0xFFFFFFFF)
+        // Glass needs something behind it. A flat colour here makes every
+        // blur/lens surface read as plain white, so the photo is the layer.
         Canvas(Modifier.layerBackdrop(backdrop).fillMaxSize()) {
-            drawRect(base)
+            if (imageBitmap != null) {
+                drawImage(
+                    image = imageBitmap,
+                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                )
+            } else {
+                drawRect(if (dark) Color(0xFF0B0B0D) else Color(0xFFFFFFFF))
+            }
         }
-        CompositionLocalProvider(LocalLiquidBackdrop provides backdrop) {
+        CompositionLocalProvider(
+            LocalLiquidBackdrop provides backdrop,
+            LocalMiuixBackdrop provides miuixBackdrop,
+        ) {
             content()
         }
     }
@@ -77,6 +111,14 @@ fun liquidGlassAvailable(): Boolean {
 fun liquidGlassBackdrop(): Backdrop? {
     if (!liquidGlassAvailable()) return null
     return LocalLiquidBackdrop.current
+}
+
+/** Miuix-typed counterpart of [liquidGlassBackdrop], for Miuix glass components. */
+@Composable
+fun miuixGlassBackdrop(): MiuixBackdrop? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+    if (!LocalView.current.isHardwareAccelerated) return null
+    return LocalMiuixBackdrop.current
 }
 
 internal fun safeProgress(value: Float): Float =

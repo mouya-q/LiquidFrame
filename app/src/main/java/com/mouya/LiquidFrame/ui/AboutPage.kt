@@ -628,4 +628,3 @@ half4 main(float2 fragCoord) {
     return half4(color.rgb * color.a, color.a);
 }
 """
-
