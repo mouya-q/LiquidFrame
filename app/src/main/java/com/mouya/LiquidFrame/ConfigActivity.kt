@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -635,6 +636,9 @@ class ConfigActivity : ComponentActivity() {
                             MiuixTextField(
                                 state = presetNameState,
                                 lineLimits = TextFieldLineLimits.SingleLine,
+                                inputTransformation = InputTransformation {
+                                    if (length > 32) revertAllChanges()
+                                },
                                 label = "预设名称",
                                 useLabelAsPlaceholder = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
