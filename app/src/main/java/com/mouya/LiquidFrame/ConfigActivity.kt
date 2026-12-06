@@ -298,10 +298,12 @@ class ConfigActivity : ComponentActivity() {
         var writeStatus by remember { mutableStateOf(ConfigStore.lastWriteStatus()) }
         val writeFailed = writeStatus.contains("失败") || writeStatus.contains("检查")
         val writeCleared = writeStatus.startsWith("已清除")
-        val writePending = writeStatus == "尚未写入" || writeCleared
+        val writeSaving = writeStatus == "等待同步"
+        val writePending = writeStatus == "尚未写入" || writeCleared || writeSaving
         val writeStatusLabel = when {
             writeFailed -> "需检查"
             writeCleared -> "已清除"
+            writeSaving -> "同步中"
             writePending -> "未写入"
             else -> "已同步"
         }
@@ -359,6 +361,7 @@ class ConfigActivity : ComponentActivity() {
         ) {
             // Miuix sliders emit values continuously while dragging. Persist through Root and
             // render the CPU preview only after the gesture has settled.
+            writeStatus = "等待同步"
             kotlinx.coroutines.delay(360)
             val values = ConfigStore.snapshot().apply {
                 this[ConfigStore.KEY_ENABLED] = enabled.toString()
