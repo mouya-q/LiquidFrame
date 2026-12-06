@@ -104,6 +104,40 @@ fun separatorColor(): Color = if (isDark()) LiquidColors.darkSeparator else Liqu
 fun surfaceColor(): Color = if (isDark()) LiquidColors.darkSurface else LiquidColors.lightSurface
 
 @Composable
+fun WorkspaceHeader(
+    title: String,
+    subtitle: String,
+    eyebrow: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            eyebrow.uppercase(Locale.ROOT),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.35.sp,
+            color = textSecondary(),
+        )
+        Text(
+            title,
+            fontSize = 29.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.65).sp,
+            color = textPrimary(),
+        )
+        Text(
+            subtitle,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = textSecondary(),
+        )
+    }
+}
+
+@Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
@@ -339,19 +373,27 @@ fun StatusPill(text: String, color: Color) {
         animationSpec = tween(durationMillis = 260),
         label = "statusPillColor",
     )
-    Box(
-        Modifier
+    Row(
+        modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(animatedColor.copy(alpha = 0.14f))
+            .background(animatedColor.copy(alpha = 0.12f))
+            .border(0.5.dp, animatedColor.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
             .padding(horizontal = 11.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-
+        Box(
+            Modifier
+                .size(6.dp)
+                .clip(RoundedCornerShape(50))
+                .background(animatedColor),
+        )
         Crossfade(
             targetState = text,
             animationSpec = tween(durationMillis = 200),
             label = "statusPillText",
         ) { label: String ->
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = animatedColor)
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = animatedColor)
         }
     }
 }
