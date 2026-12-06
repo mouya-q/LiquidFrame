@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -813,7 +814,10 @@ class ConfigActivity : ComponentActivity() {
                                             color = LiquidColors.blue,
                                         )
                                     }
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(
+                                        modifier = Modifier.selectableGroup(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             MaterialPresetTile(
                                                 title = "Softglass",
