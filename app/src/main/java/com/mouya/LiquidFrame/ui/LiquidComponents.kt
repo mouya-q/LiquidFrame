@@ -112,12 +112,17 @@ fun MaterialPresetTile(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
-    val container = if (selected) {
-        LiquidColors.blue.copy(alpha = 0.10f)
-    } else {
-        MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.48f)
-    }
-    val outline = if (selected) LiquidColors.blue.copy(alpha = 0.62f) else separatorColor()
+    val container by animateColorAsState(
+        targetValue = if (selected) LiquidColors.blue.copy(alpha = 0.10f)
+        else MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.48f),
+        animationSpec = tween(durationMillis = 180),
+        label = "presetTileSurface",
+    )
+    val outline by animateColorAsState(
+        targetValue = if (selected) LiquidColors.blue.copy(alpha = 0.62f) else separatorColor(),
+        animationSpec = tween(durationMillis = 180),
+        label = "presetTileOutline",
+    )
 
     Column(
         modifier = modifier
