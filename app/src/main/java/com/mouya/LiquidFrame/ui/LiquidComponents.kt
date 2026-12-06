@@ -104,6 +104,63 @@ fun separatorColor(): Color = if (isDark()) LiquidColors.darkSeparator else Liqu
 fun surfaceColor(): Color = if (isDark()) LiquidColors.darkSurface else LiquidColors.lightSurface
 
 @Composable
+fun MaterialPresetTile(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val container = if (selected) {
+        LiquidColors.blue.copy(alpha = 0.10f)
+    } else {
+        MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.48f)
+    }
+    val outline = if (selected) LiquidColors.blue.copy(alpha = 0.62f) else separatorColor()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(78.dp)
+            .clip(shape)
+            .background(container)
+            .border(if (selected) 1.dp else 0.5.dp, outline, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = textPrimary(),
+            )
+            if (selected) {
+                Text(
+                    "✓",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = LiquidColors.blue,
+                )
+            }
+        }
+        Text(
+            subtitle,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            color = textSecondary(),
+            maxLines = 2,
+        )
+    }
+}
+
+@Composable
 fun WorkspaceHeader(
     title: String,
     subtitle: String,
