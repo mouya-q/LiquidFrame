@@ -535,7 +535,7 @@ class ConfigActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(homeScroll)
-                                .padding(PaddingValues(start = 18.dp, end = 18.dp, top = 54.dp, bottom = 24.dp)),
+                                .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                             verticalArrangement = Arrangement.spacedBy(20.dp),
                         ) {
                             Row(
@@ -802,7 +802,7 @@ class ConfigActivity : ComponentActivity() {
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .verticalScroll(glassScroll)
-                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = 54.dp, bottom = 24.dp)),
+                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                                 verticalArrangement = Arrangement.spacedBy(20.dp),
                             ) {
                                 Text(
@@ -904,7 +904,7 @@ class ConfigActivity : ComponentActivity() {
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .verticalScroll(logScroll)
-                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = 54.dp, bottom = 24.dp)),
+                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
