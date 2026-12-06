@@ -108,6 +108,7 @@ import com.mouya.LiquidFrame.ui.SettingDivider
 import com.mouya.LiquidFrame.ui.SettingDropdownRow
 import com.mouya.LiquidFrame.ui.SettingRow
 import com.mouya.LiquidFrame.ui.SettingSection
+import com.mouya.LiquidFrame.ui.WorkspaceHeader
 import com.mouya.LiquidFrame.ui.StatusPill
 import com.mouya.LiquidFrame.ui.bgPrimary
 import com.mouya.LiquidFrame.ui.isDark
