@@ -628,10 +628,10 @@ class ConfigActivity : ComponentActivity() {
                                     subtitle = "管理拍摄信息、品牌标识、设备名称和排版",
                                     leading = {
                                         Box(
-                                            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF30A46C).copy(alpha = 0.12f)),
+                                            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(ComposeColor(0xFF30A46C).copy(alpha = 0.12f)),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Icon(Icons.Outlined.CameraAlt, contentDescription = null, tint = Color(0xFF30A46C), modifier = Modifier.size(20.dp))
+                                            Icon(Icons.Outlined.CameraAlt, contentDescription = null, tint = ComposeColor(0xFF30A46C), modifier = Modifier.size(20.dp))
                                         }
                                     },
                                     trailing = { Text("打开", color = LiquidColors.blue, fontSize = 12.sp, fontWeight = FontWeight.Medium) },
