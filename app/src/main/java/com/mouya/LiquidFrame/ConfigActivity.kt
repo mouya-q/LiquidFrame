@@ -314,6 +314,7 @@ class ConfigActivity : ComponentActivity() {
         }
         val initial = remember { ConfigStore.glassParams() }
         var savePresetDialog by remember { mutableStateOf(false) }
+        var resetDefaultsDialog by remember { mutableStateOf(false) }
         var clearConfigDialog by remember { mutableStateOf(false) }
         var presetName by remember { mutableStateOf("") }
         var presetLabel by remember { mutableStateOf("当前配置") }
@@ -474,6 +475,26 @@ class ConfigActivity : ComponentActivity() {
             capsuleLogoPosition = "MIDDLE"
             capsuleScale = 1f
             presetLabel = "Softglass"
+        }
+
+        if (resetDefaultsDialog) {
+            AlertDialog(
+                onDismissRequest = { resetDefaultsDialog = false },
+                title = { Text("恢复全部默认值？") },
+                text = {
+                    Text("将重置模块开关、材质参数与胶囊布局。已保存的自定义预设不会被删除。")
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        resetDefaults()
+                        resetDefaultsDialog = false
+                        Toast.makeText(context, "已恢复默认配置", Toast.LENGTH_SHORT).show()
+                    }) { Text("恢复默认值") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { resetDefaultsDialog = false }) { Text("取消") }
+                },
+            )
         }
 
         if (clearConfigDialog) {
@@ -1125,7 +1146,7 @@ class ConfigActivity : ComponentActivity() {
                                         trailing = {
                                             Icon(Icons.Outlined.Refresh, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
                                         },
-                                        onClick = ::resetDefaults,
+                                        onClick = { resetDefaultsDialog = true },
                                     )
                                     SettingDivider()
                                     SettingRow(
