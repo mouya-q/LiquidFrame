@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -322,7 +324,7 @@ class ConfigActivity : ComponentActivity() {
         var overwritePresetName by remember { mutableStateOf<String?>(null) }
         var resetDefaultsDialog by remember { mutableStateOf(false) }
         var clearConfigDialog by remember { mutableStateOf(false) }
-        var presetName by remember { mutableStateOf("") }
+        val presetNameState = rememberTextFieldState()
         var presetLabel by remember { mutableStateOf("当前配置") }
         var presetRevision by remember { mutableIntStateOf(0) }
         val customPresetNames = remember(presetRevision) { ConfigStore.presetNames() }
@@ -486,7 +488,7 @@ class ConfigActivity : ComponentActivity() {
         }
 
         fun requestSavePreset() {
-            val cleanName = presetName.trim()
+            val cleanName = presetNameState.text.toString().trim()
             if (cleanName.isBlank()) {
                 Toast.makeText(context, "请先输入预设名称", Toast.LENGTH_SHORT).show()
                 return
@@ -631,11 +633,10 @@ class ConfigActivity : ComponentActivity() {
                             onDismissRequest = { savePresetDialog = false },
                         ) {
                             MiuixTextField(
-                                value = presetName,
-                                onValueChange = { presetName = it.take(32) },
+                                state = presetNameState,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 label = "预设名称",
                                 useLabelAsPlaceholder = true,
-                                singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                             )
                             Row(
@@ -997,7 +998,10 @@ class ConfigActivity : ComponentActivity() {
                                         title = "保存当前材质",
                                         subtitle = "把当前参数保存为可重复使用的自定义预设",
                                         trailing = { Text("保存", color = LiquidColors.blue, fontSize = 14.sp, fontWeight = FontWeight.Medium) },
-                                        onClick = { presetName = ""; savePresetDialog = true },
+                                        onClick = {
+                                            presetNameState.edit { replace(0, length, "") }
+                                            savePresetDialog = true
+                                        },
                                     )
                                 }
 
