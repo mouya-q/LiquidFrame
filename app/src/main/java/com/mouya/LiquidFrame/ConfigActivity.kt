@@ -112,6 +112,7 @@ import com.mouya.LiquidFrame.ui.LiquidPageTransition
 import com.mouya.LiquidFrame.ui.LiquidSliderRow
 import com.mouya.LiquidFrame.ui.LiquidDropdownRow
 import com.mouya.LiquidFrame.ui.LiquidToggleRow
+import com.mouya.LiquidFrame.ui.LogFilterChip
 import com.mouya.LiquidFrame.ui.MaterialPresetTile
 import com.mouya.LiquidFrame.ui.SettingDivider
 import com.mouya.LiquidFrame.ui.SettingDropdownRow
@@ -1186,7 +1187,34 @@ class ConfigActivity : ComponentActivity() {
                             val logScroll = rememberScrollState()
                             var logText by remember { mutableStateOf<List<String>>(emptyList()) }
                             var logRefreshId by remember { mutableIntStateOf(0) }
+                            var logFilter by remember { mutableStateOf("ALL") }
                             val logScope = rememberCoroutineScope()
+
+                            fun isErrorLog(line: String) =
+                                line.contains("ERROR", ignoreCase = true) || line.contains("E/LiquidFrame")
+
+                            fun isWarningLog(line: String) =
+                                line.contains("WARN", ignoreCase = true) || line.contains("W/LiquidFrame")
+
+                            fun isInfoLog(line: String) =
+                                line.contains("INFO", ignoreCase = true) || line.contains("I/LiquidFrame")
+
+                            val logCounts = remember(logText) {
+                                mapOf(
+                                    "ALL" to logText.size,
+                                    "INFO" to logText.count(::isInfoLog),
+                                    "WARN" to logText.count(::isWarningLog),
+                                    "ERROR" to logText.count(::isErrorLog),
+                                )
+                            }
+                            val visibleLogText = remember(logText, logFilter) {
+                                when (logFilter) {
+                                    "INFO" -> logText.filter(::isInfoLog)
+                                    "WARN" -> logText.filter(::isWarningLog)
+                                    "ERROR" -> logText.filter(::isErrorLog)
+                                    else -> logText
+                                }
+                            }
                             LaunchedEffect(logRefreshId) {
                                 while (true) {
                                     logText = withContext(Dispatchers.IO) { LFLogger.readTail(200) }
@@ -1218,6 +1246,43 @@ class ConfigActivity : ComponentActivity() {
                                         Text("刷新", modifier = Modifier.padding(start = 6.dp))
                                     }
                                 }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().selectableGroup(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    LogFilterChip(
+                                        label = "全部",
+                                        count = logCounts["ALL"] ?: 0,
+                                        selected = logFilter == "ALL",
+                                        tint = LiquidColors.blue,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { logFilter = "ALL" },
+                                    )
+                                    LogFilterChip(
+                                        label = "信息",
+                                        count = logCounts["INFO"] ?: 0,
+                                        selected = logFilter == "INFO",
+                                        tint = LiquidColors.blue,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { logFilter = "INFO" },
+                                    )
+                                    LogFilterChip(
+                                        label = "警告",
+                                        count = logCounts["WARN"] ?: 0,
+                                        selected = logFilter == "WARN",
+                                        tint = LiquidColors.warning,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { logFilter = "WARN" },
+                                    )
+                                    LogFilterChip(
+                                        label = "错误",
+                                        count = logCounts["ERROR"] ?: 0,
+                                        selected = logFilter == "ERROR",
+                                        tint = LiquidColors.error,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { logFilter = "ERROR" },
+                                    )
+                                }
                                 GlassCard {
                                     Column(
                                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -1229,15 +1294,21 @@ class ConfigActivity : ComponentActivity() {
                                                 fontSize = 13.sp,
                                                 color = textSecondary(),
                                             )
+                                        } else if (visibleLogText.isEmpty()) {
+                                            Text(
+                                                "当前级别没有日志",
+                                                fontSize = 13.sp,
+                                                color = textSecondary(),
+                                            )
                                         } else {
-                                            logText.forEach { line ->
+                                            visibleLogText.forEach { line ->
                                                 Text(
                                                     line,
                                                     fontSize = 11.sp,
                                                     color = when {
-                                                        line.contains("ERROR", ignoreCase = true) || line.contains("E/LiquidFrame") -> LiquidColors.error
-                                                        line.contains("WARN", ignoreCase = true) || line.contains("W/LiquidFrame") -> LiquidColors.warning
-                                                        line.contains("INFO", ignoreCase = true) || line.contains("I/LiquidFrame") -> LiquidColors.blue
+                                                        isErrorLog(line) -> LiquidColors.error
+                                                        isWarningLog(line) -> LiquidColors.warning
+                                                        isInfoLog(line) -> LiquidColors.blue
                                                         else -> textSecondary()
                                                     },
                                                     modifier = Modifier.fillMaxWidth(),
@@ -1258,7 +1329,7 @@ class ConfigActivity : ComponentActivity() {
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             MaterialTextButton(onClick = {
-                                                val content = logText.takeLast(500).joinToString("\n")
+                                                val content = visibleLogText.takeLast(500).joinToString("\n")
                                                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                                 clipboard.setPrimaryClip(ClipData.newPlainText("LiquidFrame Log", content))
                                                 Toast.makeText(this@ConfigActivity, "日志已复制", Toast.LENGTH_SHORT).show()
