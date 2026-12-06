@@ -360,13 +360,23 @@ private fun colorsForCycleIndex(preset: MiuixOs3Preset, index: Int): FloatArray 
     else -> preset.colors2
 }
 
-private fun interpolateMiuixColors(preset: MiuixOs3Preset, stage: Float): FloatArray {
+private fun interpolateMiuixColors(
+    preset: MiuixOs3Preset,
+    stage: Float,
+    output: FloatArray,
+): FloatArray {
     val base = stage.toInt()
     val fraction = stage - base
     val start = colorsForCycleIndex(preset, base)
     val end = colorsForCycleIndex(preset, base + 1)
-    return FloatArray(16) { index -> start[index] + (end[index] - start[index]) * fraction }
+    for (index in 0 until 16) {
+        output[index] = start[index] + (end[index] - start[index]) * fraction
+    }
+    return output
 }
+
+private fun interpolateMiuixColors(preset: MiuixOs3Preset, stage: Float): FloatArray =
+    interpolateMiuixColors(preset, stage, FloatArray(16))
 
 private class MiuixOs3BackgroundRenderer {
     private val api33Renderer = if (Build.VERSION.SDK_INT >= 33) {
@@ -391,6 +401,10 @@ private class MiuixOs3BackgroundRenderer {
     private class Api33Renderer {
         private val shader = RuntimeShader(MIUIX_OS3_FRAGMENT_SHADER)
         private val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG)
+        private val resolution = FloatArray(2)
+        private val bounds = FloatArray(4)
+        private val animatedPoints = FloatArray(8)
+        private val interpolatedColors = FloatArray(16)
 
         fun draw(
             canvas: android.graphics.Canvas,
@@ -403,7 +417,9 @@ private class MiuixOs3BackgroundRenderer {
         ) {
             if (width <= 0f || height <= 0f) return
 
-            shader.setFloatUniform("uResolution", floatArrayOf(width, height))
+            resolution[0] = width
+            resolution[1] = height
+            shader.setFloatUniform("uResolution", resolution)
             shader.setFloatUniform("uTranslateY", 0f)
             shader.setFloatUniform("uNoiseScale", 1.5f)
             shader.setFloatUniform("uPointRadiusMulti", 1f)
@@ -415,16 +431,18 @@ private class MiuixOs3BackgroundRenderer {
 
             val drawHeight = height * 0.5f
             val heightRatio = drawHeight / height
-            val bound = if (width <= height) {
-                floatArrayOf(0f, 1f - heightRatio, 1f, heightRatio)
+            bounds[0] = 0f
+            bounds[2] = 1f
+            if (width <= height) {
+                bounds[1] = 1f - heightRatio
+                bounds[3] = heightRatio
             } else {
                 val aspectRatio = width / height
                 val contentCenterY = 1f - heightRatio / 2f
-                floatArrayOf(0f, contentCenterY - aspectRatio / 2f, 1f, aspectRatio)
+                bounds[1] = contentCenterY - aspectRatio / 2f
+                bounds[3] = aspectRatio
             }
-            shader.setFloatUniform("uBound", bound)
-
-            val animatedPoints = FloatArray(8)
+            shader.setFloatUniform("uBound", bounds)
             for (i in 0 until 4) {
                 val sourceX = preset.points[i * 3]
                 val sourceY = preset.points[i * 3 + 1]
@@ -434,7 +452,8 @@ private class MiuixOs3BackgroundRenderer {
                 animatedPoints[i * 2 + 1] = animatedY
             }
             shader.setFloatUniform("uPointsAnim", animatedPoints)
-            shader.setFloatUniform("uColors", interpolateMiuixColors(preset, colorStage))
+            interpolateMiuixColors(preset, colorStage, interpolatedColors)
+            shader.setFloatUniform("uColors", interpolatedColors)
 
             paint.shader = shader
             paint.alpha = (alpha.coerceIn(0f, 1f) * 255f).toInt()
