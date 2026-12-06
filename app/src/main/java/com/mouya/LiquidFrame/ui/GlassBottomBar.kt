@@ -1,5 +1,10 @@
 package com.mouya.LiquidFrame.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Home
@@ -52,7 +57,11 @@ fun GlassBottomBar(
             modifier = modifier,
         )
     } else {
-        NavigationBar(modifier = modifier) {
+        NavigationBar(
+            modifier = modifier.windowInsetsPadding(
+                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+            ),
+        ) {
             dockTabs.forEachIndexed { index, tab ->
                 NavigationBarItem(
                     selected = selectedIndex == index,

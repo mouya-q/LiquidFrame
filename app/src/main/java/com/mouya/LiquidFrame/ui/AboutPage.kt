@@ -115,7 +115,7 @@ fun AboutPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
-                    .padding(start = 18.dp, end = 18.dp, bottom = 132.dp),
+                    .padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Spacer(Modifier.height(heroHeight + 16.dp))

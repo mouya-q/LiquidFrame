@@ -509,8 +509,23 @@ class ConfigActivity : ComponentActivity() {
             LiquidBackdropProvider(Modifier.fillMaxSize(), image = backdropPhoto) {
                 // Miuix hosts dropdown popups in its Scaffold's popup host; without one
                 // the glass panels would be composed but never drawn.
-                MiuixScaffold(containerColor = ComposeColor.Transparent) { _ ->
-                Box(Modifier.fillMaxSize()) {
+                MiuixScaffold(
+                    containerColor = ComposeColor.Transparent,
+                    bottomBar = {
+                        GlassBottomBar(
+                            currentPage = currentPage,
+                            onPageSelected = { currentPage = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 8.dp),
+                        )
+                    },
+                ) { paddingValues ->
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(bottom = paddingValues.calculateBottomPadding()),
+                ) {
                     LiquidPageTransition(
                         page = currentPage,
                     ) { page ->
@@ -520,7 +535,7 @@ class ConfigActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(homeScroll)
-                                .padding(PaddingValues(start = 18.dp, end = 18.dp, top = 54.dp, bottom = 132.dp)),
+                                .padding(PaddingValues(start = 18.dp, end = 18.dp, top = 54.dp, bottom = 24.dp)),
                             verticalArrangement = Arrangement.spacedBy(20.dp),
                         ) {
                             Row(
@@ -787,7 +802,7 @@ class ConfigActivity : ComponentActivity() {
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .verticalScroll(glassScroll)
-                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = 54.dp, bottom = 132.dp)),
+                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = 54.dp, bottom = 24.dp)),
                                 verticalArrangement = Arrangement.spacedBy(20.dp),
                             ) {
                                 Text(
@@ -889,7 +904,7 @@ class ConfigActivity : ComponentActivity() {
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .verticalScroll(logScroll)
-                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = 54.dp, bottom = 132.dp)),
+                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = 54.dp, bottom = 24.dp)),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
@@ -988,14 +1003,6 @@ class ConfigActivity : ComponentActivity() {
                          )
                      }
                     }
-                    GlassBottomBar(
-                        currentPage = currentPage,
-                        onPageSelected = { currentPage = it },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 8.dp),
-                    )
                 }
                 }
             }
