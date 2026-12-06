@@ -13,7 +13,9 @@ def lfExternalSigning = lfStoreFile?.isFile() && lfStorePassword && lfKeyAlias &
 
 android {
     namespace "com.mouya.LiquidFrame"
+    // Miuix 0.9.5 and Compose 1.13 publish minCompileMinorSdk, which resolves to 37.2.
     compileSdk 37
+    compileSdkMinor 2
 
     defaultConfig {
         applicationId "com.mouya.LiquidFrame"

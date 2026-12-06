@@ -20,10 +20,10 @@ jobs:
           java-version: '21'
           distribution: temurin
 
-      - name: Install Android SDK platform 37
+      - name: Install Android SDK platform 37.2
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null 2>&1 || true
 
       - name: Build release APK
         run: |
