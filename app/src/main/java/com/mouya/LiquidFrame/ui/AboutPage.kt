@@ -98,7 +98,7 @@ fun AboutPage(
 
     val preset = remember(isPad, dark) { miuixOs3Preset(isPad, dark) }
     val colorStage = rememberMiuixColorStage(preset)
-    val animationClock = rememberAboutAnimationClock(playing = backgroundAlpha > 0f)
+    val animationClock = rememberAboutAnimationClock(playing = backgroundAlpha > 0f && Build.VERSION.SDK_INT >= 33)
     val pageBackdrop = rememberLayerBackdrop()
 
     Box(modifier = modifier.fillMaxSize()) {
