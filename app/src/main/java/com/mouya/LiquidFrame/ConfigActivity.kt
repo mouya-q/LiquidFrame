@@ -564,9 +564,8 @@ class ConfigActivity : ComponentActivity() {
                         .fillMaxSize()
                         .padding(bottom = paddingValues.calculateBottomPadding()),
                 ) {
-                    if (resetDefaultsDialog) {
-                        OverlayDialog(
-                            show = true,
+                    OverlayDialog(
+                            show = resetDefaultsDialog,
                             title = "恢复全部默认值？",
                             summary = "将重置模块开关、材质参数与胶囊布局。已保存的自定义预设不会被删除。",
                             onDismissRequest = { resetDefaultsDialog = false },
@@ -592,11 +591,9 @@ class ConfigActivity : ComponentActivity() {
                                 )
                             }
                         }
-                    }
 
-                    if (clearConfigDialog) {
-                        OverlayDialog(
-                            show = true,
+                    OverlayDialog(
+                            show = clearConfigDialog,
                             title = "清除所有配置？",
                             summary = "将删除应用内配置、/data/local/tmp/lf_config.txt 以及自定义预设。此操作不可撤销。",
                             onDismissRequest = { clearConfigDialog = false },
@@ -627,11 +624,9 @@ class ConfigActivity : ComponentActivity() {
                                 )
                             }
                         }
-                    }
 
-                    if (savePresetDialog) {
-                        OverlayDialog(
-                            show = true,
+                    OverlayDialog(
+                            show = savePresetDialog,
                             title = "保存材质预设",
                             onDismissRequest = { savePresetDialog = false },
                         ) {
@@ -660,11 +655,9 @@ class ConfigActivity : ComponentActivity() {
                                 )
                             }
                         }
-                    }
 
-                    if (overwritePresetName != null) {
-                        OverlayDialog(
-                            show = true,
+                    OverlayDialog(
+                            show = overwritePresetName != null,
                             title = "覆盖已有预设？",
                             summary = "“$overwritePresetName”已经存在。覆盖后会替换它保存的材质参数。",
                             onDismissRequest = {
@@ -695,7 +688,6 @@ class ConfigActivity : ComponentActivity() {
                                 )
                             }
                         }
-                    }
 
                     LiquidPageTransition(
                         page = currentPage,
