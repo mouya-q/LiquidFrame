@@ -888,6 +888,7 @@ class ConfigActivity : ComponentActivity() {
                                             MaterialPresetTile(
                                                 title = "Softglass",
                                                 subtitle = "均衡、柔和的玻璃质感",
+                                                variant = 0,
                                                 selected = presetLabel == "Softglass",
                                                 modifier = Modifier.weight(1f),
                                                 onClick = { applyBuiltInPreset("Softglass") },
@@ -895,6 +896,7 @@ class ConfigActivity : ComponentActivity() {
                                             MaterialPresetTile(
                                                 title = "Edge Clear",
                                                 subtitle = "更清晰的边缘折射",
+                                                variant = 1,
                                                 selected = presetLabel == "Edge Clear",
                                                 modifier = Modifier.weight(1f),
                                                 onClick = { applyBuiltInPreset("Edge Clear") },
@@ -904,6 +906,7 @@ class ConfigActivity : ComponentActivity() {
                                             MaterialPresetTile(
                                                 title = "Edge Soft",
                                                 subtitle = "低干扰的柔和边缘",
+                                                variant = 2,
                                                 selected = presetLabel == "Edge Soft",
                                                 modifier = Modifier.weight(1f),
                                                 onClick = { applyBuiltInPreset("Edge Soft") },
@@ -911,6 +914,7 @@ class ConfigActivity : ComponentActivity() {
                                             MaterialPresetTile(
                                                 title = "Night Clear",
                                                 subtitle = "暗色画面的清透折射",
+                                                variant = 3,
                                                 selected = presetLabel == "Night Clear",
                                                 modifier = Modifier.weight(1f),
                                                 onClick = { applyBuiltInPreset("Night Clear") },
