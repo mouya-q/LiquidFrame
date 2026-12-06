@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
@@ -19,14 +20,15 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 
 enum class LiquidPage {
-    Home, Glass, Log, About
+    Home, Glass, Capsule, Log, About
 }
 
 private data class DockTab(val page: LiquidPage, val icon: ImageVector, val label: String)
 
 private val dockTabs = listOf(
-    DockTab(LiquidPage.Home, Icons.Outlined.Home, "首页"),
-    DockTab(LiquidPage.Glass, Icons.Outlined.Tune, "参数"),
+    DockTab(LiquidPage.Home, Icons.Outlined.Home, "概览"),
+    DockTab(LiquidPage.Glass, Icons.Outlined.Tune, "材质"),
+    DockTab(LiquidPage.Capsule, Icons.Outlined.CameraAlt, "胶囊"),
     DockTab(LiquidPage.Log, Icons.Outlined.Description, "日志"),
     DockTab(LiquidPage.About, Icons.Outlined.Info, "关于"),
 )

@@ -237,6 +237,7 @@ fun SettingRow(
     trailing: @Composable () -> Unit = {},
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -266,6 +267,14 @@ fun SettingRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+        if (leading != null) {
+            Box(
+                modifier = Modifier.padding(end = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                leading()
+            }
+        }
         Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
             Text(
                 title,
