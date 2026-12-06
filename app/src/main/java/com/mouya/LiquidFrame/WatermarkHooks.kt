@@ -667,6 +667,8 @@ object WatermarkHooks {
                         val replacement = wrapPatchedBytes(byteImpl, patched)
                         if (replacement != null) {
                             p.args[0] = replacement
+                        } else if (overwriteWrapperPayload(data, patched)) {
+                            log("landing verifier: patched bytes swapped in place on ${data.javaClass.name}")
                         }
                     } catch (t: Throwable) {
                         log("landing verifier failed: ${t.javaClass.simpleName}: ${t.message}")
@@ -761,6 +763,21 @@ object WatermarkHooks {
             log("landing verifier: could not wrap patched bytes: ${t.javaClass.simpleName}")
             null
         }
+    }
+
+    // 6.8 removes the byte wrapper's constructor entirely (R8 drops unused
+    // direct methods), so build no replacement: swap the payload field on the
+    // live instance in place instead.
+    private fun overwriteWrapperPayload(wrapper: Any, bytes: ByteArray): Boolean = try {
+        val field = wrapper.javaClass.declaredFields.firstOrNull { f ->
+            !Modifier.isStatic(f.modifiers) && f.type == ByteArray::class.java
+        } ?: return false
+        field.isAccessible = true
+        field.set(wrapper, bytes)
+        true
+    } catch (t: Throwable) {
+        log("landing verifier: in-place payload swap failed: ${t.javaClass.simpleName}: ${t.message}")
+        false
     }
 
     private fun hookBitmapEncodeHelpers(loader: ClassLoader) {

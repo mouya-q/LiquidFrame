@@ -480,8 +480,10 @@ object DexScan {
     }
 
     private fun isByteDataImpl(cls: DexClass): Boolean {
-        val hasBCtor = cls.methods.any { it.isConstructor && it.params == listOf(BYTE_ARRAY) }
-        if (!hasBCtor || !cls.instanceFieldTypes.contains(BYTE_ARRAY)) return false
+        // 6.8 strips the ByteArray constructor (R8 drops direct methods), so the
+        // wrapper is only reachable via instance factories. Match on the field
+        // plus the zero-arg InputStream accessor instead.
+        if (!cls.instanceFieldTypes.contains(BYTE_ARRAY)) return false
         return cls.methods.any { it.params.isEmpty() && it.returnType == INPUT_STREAM }
     }
 
