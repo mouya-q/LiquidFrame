@@ -167,7 +167,8 @@ class ConfigActivity : ComponentActivity() {
 
         basePhoto = loadAssetBackdrop() ?: buildSamplePhoto(PREVIEW_W, PREVIEW_H)
         setContent {
-            val colors = if (isDark()) darkColorScheme(
+            val dark = isDark()
+            val colors = if (dark) darkColorScheme(
                 primary = LiquidColors.blue,
                 background = LiquidColors.darkBg,
                 surface = LiquidColors.darkSurface,
@@ -180,10 +181,13 @@ class ConfigActivity : ComponentActivity() {
                 onBackground = LiquidColors.lightTextPrimary,
                 onSurface = LiquidColors.lightTextPrimary,
             )
+            val miuixColors = if (dark) {
+                miuixDarkColorScheme(primary = LiquidColors.blue)
+            } else {
+                miuixLightColorScheme(primary = LiquidColors.blue)
+            }
             MaterialTheme(colorScheme = colors) {
-                // Miuix glass components read MiuixTheme.colorScheme; without this
-                // provider they fall back to a light-only palette in dark mode.
-                MiuixTheme(colors = if (isDark()) miuixDarkColorScheme() else miuixLightColorScheme()) {
+                MiuixTheme(colors = miuixColors) {
                     LiquidFrameDashboard()
                 }
             }
