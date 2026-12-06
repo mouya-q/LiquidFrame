@@ -37,10 +37,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -581,11 +583,17 @@ class ConfigActivity : ComponentActivity() {
                     LiquidPageTransition(
                         page = currentPage,
                     ) { page ->
-                    when (page) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                        when (page) {
 
                         LiquidPage.Home -> Column(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .widthIn(max = 760.dp)
+                                .fillMaxWidth()
+                                .fillMaxHeight()
                                 .verticalScroll(homeScroll)
                                 .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                             verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -746,7 +754,9 @@ class ConfigActivity : ComponentActivity() {
                         LiquidPage.Glass -> {
                             Column(
                                 modifier = Modifier
-                                    .fillMaxSize()
+                                    .widthIn(max = 760.dp)
+                                    .fillMaxWidth()
+                                    .fillMaxHeight()
                                     .verticalScroll(glassScroll)
                                     .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                                 verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -921,7 +931,9 @@ class ConfigActivity : ComponentActivity() {
                         LiquidPage.Capsule -> {
                             Column(
                                 modifier = Modifier
-                                    .fillMaxSize()
+                                    .widthIn(max = 760.dp)
+                                    .fillMaxWidth()
+                                    .fillMaxHeight()
                                     .verticalScroll(capsuleScroll)
                                     .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                                 verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -1059,7 +1071,9 @@ class ConfigActivity : ComponentActivity() {
                             }
                             Column(
                                 modifier = Modifier
-                                    .fillMaxSize()
+                                    .widthIn(max = 760.dp)
+                                    .fillMaxWidth()
+                                    .fillMaxHeight()
                                     .verticalScroll(logScroll)
                                     .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -1212,6 +1226,7 @@ class ConfigActivity : ComponentActivity() {
                              modifier = Modifier.fillMaxSize(),
                          )
                      }
+                        }
                     }
                 }
                 }
