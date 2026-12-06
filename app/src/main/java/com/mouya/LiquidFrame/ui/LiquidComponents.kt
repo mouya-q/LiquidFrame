@@ -213,6 +213,53 @@ fun MaterialPresetTile(
 }
 
 @Composable
+fun LogFilterChip(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val container by animateColorAsState(
+        targetValue = if (selected) tint.copy(alpha = 0.11f)
+        else MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.42f),
+        animationSpec = tween(durationMillis = 160),
+        label = "logFilterSurface",
+    )
+    val outline by animateColorAsState(
+        targetValue = if (selected) tint.copy(alpha = 0.34f) else separatorColor(),
+        animationSpec = tween(durationMillis = 160),
+        label = "logFilterOutline",
+    )
+
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(container)
+            .border(0.5.dp, outline, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            label,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) textPrimary() else textSecondary(),
+        )
+        Text(
+            count.toString(),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) tint else textSecondary(),
+        )
+    }
+}
+
+@Composable
 fun WorkspaceHeader(
     title: String,
     subtitle: String,
