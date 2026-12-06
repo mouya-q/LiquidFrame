@@ -1188,6 +1188,7 @@ class ConfigActivity : ComponentActivity() {
                             var logText by remember { mutableStateOf<List<String>>(emptyList()) }
                             var logRefreshId by remember { mutableIntStateOf(0) }
                             var logFilter by remember { mutableStateOf("ALL") }
+                            var clearLogsDialog by remember { mutableStateOf(false) }
                             val logScope = rememberCoroutineScope()
 
                             fun isErrorLog(line: String) =
@@ -1230,6 +1231,43 @@ class ConfigActivity : ComponentActivity() {
                                     .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
+                                OverlayDialog(
+                                    show = clearLogsDialog,
+                                    title = "清空运行日志？",
+                                    summary = "将删除当前 LiquidFrame 日志文件。此操作不会更改模块配置或自定义预设。",
+                                    onDismissRequest = { clearLogsDialog = false },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        MiuixTextButton(
+                                            text = "取消",
+                                            onClick = { clearLogsDialog = false },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        MiuixTextButton(
+                                            text = "清空日志",
+                                            onClick = {
+                                                logScope.launch {
+                                                    val ok = withContext(Dispatchers.IO) { LFLogger.clear() }
+                                                    if (ok) {
+                                                        logText = emptyList()
+                                                        logRefreshId++
+                                                    }
+                                                    Toast.makeText(
+                                                        this@ConfigActivity,
+                                                        if (ok) "日志已清空" else "清空失败，请检查文件权限",
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                    clearLogsDialog = false
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            colors = MiuixButtonDefaults.textButtonColors(textColor = LiquidColors.error),
+                                        )
+                                    }
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1337,14 +1375,7 @@ class ConfigActivity : ComponentActivity() {
                                                 Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Text("复制")
                                             }
-                                            MaterialTextButton(onClick = {
-                                                logScope.launch {
-                                                    withContext(Dispatchers.IO) { LFLogger.clear() }
-                                                    logText = emptyList()
-                                                    logRefreshId++
-                                                    Toast.makeText(this@ConfigActivity, "日志已清空", Toast.LENGTH_SHORT).show()
-                                                }
-                                            }) {
+                                            MaterialTextButton(onClick = { clearLogsDialog = true }) {
                                                 Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Text("清空")
                                             }
