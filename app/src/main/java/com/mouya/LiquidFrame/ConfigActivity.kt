@@ -330,7 +330,9 @@ class ConfigActivity : ComponentActivity() {
             capsuleShowDatetime, capsuleShowExif, capsuleShowGps, capsuleShowLogo,
             capsuleLogoPreset, capsuleLogoPosition, capsuleScale,
         ) {
-            kotlinx.coroutines.delay(120)
+            // Miuix sliders emit values continuously while dragging. Persist through Root and
+            // render the CPU preview only after the gesture has settled.
+            kotlinx.coroutines.delay(360)
             val values = ConfigStore.snapshot().apply {
                 this[ConfigStore.KEY_ENABLED] = enabled.toString()
                 this[ConfigStore.KEY_ADAPTIVE] = adaptive.toString()

@@ -8,6 +8,8 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 
@@ -35,13 +37,29 @@ fun GlassBottomBar(
     onPageSelected: (LiquidPage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    GlassNavigationBar(
-        items = dockTabs.map { tab ->
-            GlassNavigationItem(icon = tab.icon, label = tab.label)
-        },
-        selectedIndex = dockTabs.indexOfFirst { it.page == currentPage }.coerceAtLeast(0),
-        onSelect = { index -> onPageSelected(dockTabs[index].page) },
-        backdrop = miuixGlassBackdrop(),
-        modifier = modifier,
-    )
+    val selectedIndex = dockTabs.indexOfFirst { it.page == currentPage }.coerceAtLeast(0)
+    val backdrop = miuixGlassBackdrop()
+
+    if (backdrop != null) {
+        GlassNavigationBar(
+            items = dockTabs.map { tab ->
+                GlassNavigationItem(icon = tab.icon, label = tab.label)
+            },
+            selectedIndex = selectedIndex,
+            onSelect = { index -> onPageSelected(dockTabs[index].page) },
+            backdrop = backdrop,
+            modifier = modifier,
+        )
+    } else {
+        NavigationBar(modifier = modifier) {
+            dockTabs.forEachIndexed { index, tab ->
+                NavigationBarItem(
+                    selected = selectedIndex == index,
+                    onClick = { onPageSelected(tab.page) },
+                    icon = tab.icon,
+                    label = tab.label,
+                )
+            }
+        }
+    }
 }

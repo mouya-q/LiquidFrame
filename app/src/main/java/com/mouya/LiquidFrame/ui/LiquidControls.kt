@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.preference.SliderPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -468,11 +470,12 @@ fun LiquidToggleRow(
     onToggle: () -> Unit,
     subtitle: String? = null,
 ) {
-    SettingRow(
+    SwitchPreference(
         title = label,
-        subtitle = subtitle,
-        trailing = { LiquidToggle(checked, onToggle) },
-        onClick = onToggle,
+        summary = subtitle,
+        checked = checked,
+        onCheckedChange = { onToggle() },
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -485,23 +488,12 @@ fun LiquidSliderRow(
     valueLabel: String = String.format(Locale.ROOT, "%.2f", value) + if (unit.isEmpty()) "" else " $unit",
     onValueChange: (Float) -> Unit,
 ) {
-    Column(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(label, color = textPrimary(), fontSize = 16.sp)
-            Text(valueLabel, color = LiquidColors.blue, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        }
-        LiquidSlider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = range,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    SliderPreference(
+        value = value,
+        onValueChange = onValueChange,
+        title = label,
+        valueText = valueLabel,
+        valueRange = range,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }

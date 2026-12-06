@@ -658,6 +658,7 @@ object LiquidGlassOptics {
         val rendered = IntArray(cw * ch)
         val highlightDirX = cosDeg(params.highlightAngleDeg)
         val highlightDirY = sinDeg(params.highlightAngleDeg)
+        val gradRadius = minOf(radius * 1.5f, minOf(panel.width, panel.height) * 0.5f)
 
         val adapt = if (params.adaptive) {
             adaptiveScale(blurred, srcW, srcH, srcLeft, srcTop, srcPanelW, srcPanelH, panel)
@@ -698,7 +699,6 @@ object LiquidGlassOptics {
 
                 val cx = px - (panel.left + panel.width * 0.5f)
                 val cy = py - (panel.top + panel.height * 0.5f)
-                val gradRadius = minOf(radius * 1.5f, minOf(panel.width, panel.height) * 0.5f)
                 val g = gradSdRoundedRect(cx, cy, panel, gradRadius)
                 val normal = normalizeOrZero(
                     g[0] + params.depthEffect * nx,
@@ -972,20 +972,30 @@ object LiquidGlassOptics {
     }
 
     private fun boxBlur(src: IntArray, w: Int, h: Int, radius: Float): IntArray {
-        var a = src
-        var b = IntArray(src.size)
+        val first = IntArray(src.size)
+        val second = IntArray(src.size)
+        val scratch = IntArray(src.size)
         val r = radius.coerceAtLeast(0.5f)
+        var input = src
+        var output = first
         repeat(3) {
-            boxPass(a, b, w, h, r)
-            val t = a; a = b; b = t
+            boxPass(input, output, w, h, r, scratch)
+            input = output
+            output = if (output === first) second else first
         }
-        return a
+        return input
     }
 
-    private fun boxPass(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Float) {
+    private fun boxPass(
+        src: IntArray,
+        dst: IntArray,
+        w: Int,
+        h: Int,
+        radius: Float,
+        tmp: IntArray,
+    ) {
         val ri = radius.toInt().coerceAtLeast(1)
         val window = ri * 2 + 1
-        val tmp = IntArray(src.size)
 
         for (y in 0 until h) {
             val row = y * w
