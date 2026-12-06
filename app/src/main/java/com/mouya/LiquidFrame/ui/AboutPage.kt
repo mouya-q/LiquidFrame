@@ -57,6 +57,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.floor
+import kotlin.math.abs
 
 private const val HERO_HEIGHT_FRACTION = 0.60f
 private val BACKGROUND_FADE_DISTANCE = 389.dp
@@ -234,7 +235,7 @@ private fun AboutHero(
             },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            GradientWordmark(preset, colorStage, animationTime)
+            GradientWordmark(dark, preset, colorStage, animationTime)
             Spacer(Modifier.height(10.dp))
             Text(
                 "$versionName ($versionCode)",
@@ -444,55 +445,105 @@ private class MiuixOs3BackgroundRenderer {
 
 @Composable
 private fun GradientWordmark(
+    dark: Boolean,
     preset: MiuixOs3Preset,
     colorStage: Float,
     animationTime: Float,
 ) {
-    val colors = interpolateMiuixColors(preset, colorStage)
-    val textColors = List(4) { index ->
-        Color(
-            red = colors[index * 4],
-            green = colors[index * 4 + 1],
-            blue = colors[index * 4 + 2],
-            alpha = 1f,
-        )
+    val baseColor = if (dark) Color(0xFFF4F3F7) else Color(0xFF17151B)
+    val overlayColors = remember(preset, colorStage, dark) {
+        saturatedWordmarkColors(preset, colorStage, dark)
     }
-    
-    val flowPeriod = preset.colorInterpPeriod * 0.5f
-    val phase = (animationTime / flowPeriod) % 1f
+    val drift = kotlin.math.sin(animationTime * (2f * Math.PI.toFloat() / 16f)) * 0.24f
 
     Text(
         text = "LiquidFrame",
         style = TextStyle(
-            color = Color.White,
+            color = baseColor,
             fontSize = 38.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-1.1).sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.8).sp,
         ),
         maxLines = 1,
         modifier = Modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithCache {
-                val gradientWidth = size.width
-                val startX = (phase - 1f) * gradientWidth
+                val shift = size.width * drift
                 val flow = Brush.linearGradient(
-                    colorStops = arrayOf(
-                        0f to textColors[0],
-                        0.25f to textColors[1],
-                        0.5f to textColors[2],
-                        0.75f to textColors[3],
-                        1f to textColors[0],
-                    ),
-                    start = Offset(startX, 0f),
-                    end = Offset(startX + gradientWidth, size.height),
-                    tileMode = TileMode.Repeated,
+                    colors = overlayColors,
+                    start = Offset(-size.width * 0.18f + shift, 0f),
+                    end = Offset(size.width * 1.18f + shift, size.height),
+                    tileMode = TileMode.Mirror,
                 )
                 onDrawWithContent {
                     drawContent()
-                    drawRect(brush = flow, blendMode = BlendMode.SrcIn)
+                    drawRect(
+                        brush = flow,
+                        alpha = if (dark) 0.68f else 0.82f,
+                        blendMode = BlendMode.SrcAtop,
+                    )
                 }
             },
     )
+}
+
+private fun saturatedWordmarkColors(
+    preset: MiuixOs3Preset,
+    stage: Float,
+    dark: Boolean,
+): List<Color> {
+    val source = interpolateMiuixColors(preset, stage)
+    val colors = (0 until 4).map { index ->
+        val offset = index * 4
+        val r = source[offset]
+        val g = source[offset + 1]
+        val b = source[offset + 2]
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        val delta = max - min
+        val hue = when {
+            delta < 0.0001f -> 250f + index * 18f
+            max == r -> 60f * (((g - b) / delta).mod(6f))
+            max == g -> 60f * ((b - r) / delta + 2f)
+            else -> 60f * ((r - g) / delta + 4f)
+        }.let { if (it < 0f) it + 360f else it }
+        hue to hsvWordmarkColor(
+            hue = hue,
+            saturation = if (dark) 0.62f else 0.84f,
+            value = if (dark) 0.92f else 0.68f,
+        )
+    }
+
+    // The source palette usually contributes blue and rose endpoints.
+    // Interpolate their hue arc so violet remains between them instead of
+    // repeating nearly identical pink stops.
+    val hues = colors.map { it.first }.sorted()
+    val firstHue = hues.first()
+    val lastHue = hues.last()
+    val stops = floatArrayOf(0f, 0.34f, 0.68f, 1f)
+    return stops.map { fraction ->
+        hsvWordmarkColor(
+            hue = firstHue + (lastHue - firstHue) * fraction,
+            saturation = if (dark) 0.62f else 0.84f,
+            value = if (dark) 0.92f else 0.68f,
+        )
+    }
+}
+
+private fun hsvWordmarkColor(hue: Float, saturation: Float, value: Float): Color {
+    val h = (hue / 60f).mod(6f)
+    val chroma = value * saturation
+    val x = chroma * (1f - abs(h.mod(2f) - 1f))
+    val m = value - chroma
+    val (r, g, b) = when (h.toInt()) {
+        0 -> Triple(chroma, x, 0f)
+        1 -> Triple(x, chroma, 0f)
+        2 -> Triple(0f, chroma, x)
+        3 -> Triple(0f, x, chroma)
+        4 -> Triple(x, 0f, chroma)
+        else -> Triple(chroma, 0f, x)
+    }
+    return Color(r + m, g + m, b + m)
 }
 
 private val MIUIX_OS3_FRAGMENT_SHADER = """
