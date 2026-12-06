@@ -317,9 +317,6 @@ class ConfigActivity : ComponentActivity() {
         var presetLabel by remember { mutableStateOf("Softglass") }
         var presetRevision by remember { mutableIntStateOf(0) }
         val customPresetNames = remember(presetRevision) { ConfigStore.presetNames() }
-        val presetOptions = remember(customPresetNames) {
-            listOf("Softglass", "Edge Clear", "Edge Soft", "Night Clear") + customPresetNames
-        }
 
         var enabled by remember { mutableStateOf(ConfigStore.isEnabled()) }
         var capsuleEnabled by remember { mutableStateOf(ConfigStore.capsuleEnabled()) }
@@ -442,6 +439,10 @@ class ConfigActivity : ComponentActivity() {
                 ConfigStore.KEY_DISPERSION to p.chromaticAberration.toString(),
             ))
             presetLabel = name
+        }
+
+        fun markMaterialEdited() {
+            presetLabel = "自定义"
         }
 
         fun resetDefaults() {
@@ -768,6 +769,17 @@ class ConfigActivity : ComponentActivity() {
                                 }
 
                                 SettingSection("材质预设", collapsible = true, initiallyExpanded = true) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("当前效果", fontSize = 13.sp, color = textSecondary())
+                                        StatusPill(
+                                            text = if (presetLabel == "自定义") "自定义调节" else presetLabel,
+                                            color = LiquidColors.blue,
+                                        )
+                                    }
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             MaterialPresetTile(
@@ -830,40 +842,41 @@ class ConfigActivity : ComponentActivity() {
                                 }
 
                                 SettingSection("渲染策略", collapsible = true, initiallyExpanded = true) {
-                                    LiquidToggleRow("自适应明暗", adaptive, { adaptive = !adaptive }, "根据画面亮度调整玻璃存在感")
+                                    LiquidToggleRow("自适应明暗", adaptive, { adaptive = !adaptive; markMaterialEdited() }, "根据画面亮度调整玻璃存在感")
                                     SettingDivider()
-                                    LiquidToggleRow("保留原始内容", preserveContent, { preserveContent = !preserveContent }, "控制原始水印区域在材质处理中的保留方式")
+                                    LiquidToggleRow("保留原始内容", preserveContent, { preserveContent = !preserveContent; markMaterialEdited() }, "控制原始水印区域在材质处理中的保留方式")
                                     SettingDivider()
-                                    LiquidToggleRow("边缘色散", dispersion, { dispersion = !dispersion }, "只在边缘折射带产生轻微色彩分离")
+                                    LiquidToggleRow("边缘色散", dispersion, { dispersion = !dispersion; markMaterialEdited() }, "只在边缘折射带产生轻微色彩分离")
                                 }
 
                                 SettingSection("折射", collapsible = true, initiallyExpanded = true) {
-                                    LiquidSliderRow("折射带", band, 0f..0.45f, "") { band = it }
+                                    LiquidSliderRow("折射带", band, 0f..0.45f, "") { band = it; markMaterialEdited() }
                                     SettingDivider()
                                     LiquidSliderRow(
                                         "折射强度", amount, 0f..4f, "",
                                         valueLabel = String.format(java.util.Locale.ROOT, "%.1f×", amount),
-                                    ) { amount = it }
+                                    ) { amount = it; markMaterialEdited() }
                                 }
 
                                 SettingSection("表面", collapsible = true, initiallyExpanded = false) {
-                                    LiquidSliderRow("背景模糊", blur, 0f..1.5f, "") { blur = it }
+                                    LiquidSliderRow("背景模糊", blur, 0f..1.5f, "") { blur = it; markMaterialEdited() }
                                     SettingDivider()
-                                    LiquidSliderRow("内部提亮", lift, 0f..48f, "") { lift = it }
+                                    LiquidSliderRow("内部提亮", lift, 0f..48f, "") { lift = it; markMaterialEdited() }
                                     SettingDivider()
-                                    LiquidSliderRow("着色", tint, 0f..0.6f, "") { tint = it }
+                                    LiquidSliderRow("着色", tint, 0f..0.6f, "") { tint = it; markMaterialEdited() }
                                 }
 
                                 SettingSection("边缘光效", collapsible = true, initiallyExpanded = false) {
-                                    LiquidSliderRow("边缘高光", rim, 0f..1.2f, "") { rim = it }
+                                    LiquidSliderRow("边缘高光", rim, 0f..1.2f, "") { rim = it; markMaterialEdited() }
                                 }
 
                                 SettingSection("光线与空间", collapsible = true, initiallyExpanded = false) {
                                     LiquidSliderRow("高光方向", angle, 0f..360f, "°", valueLabel = angle.roundToInt().toString() + "°") {
                                         angle = it
+                                        markMaterialEdited()
                                     }
                                     SettingDivider()
-                                    LiquidSliderRow("立体感", depth, 0f..1f, "") { depth = it }
+                                    LiquidSliderRow("立体感", depth, 0f..1f, "") { depth = it; markMaterialEdited() }
                                 }
                             }
                         }
