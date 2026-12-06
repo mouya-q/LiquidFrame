@@ -294,6 +294,18 @@ class ConfigActivity : ComponentActivity() {
 
         var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
         var writeStatus by remember { mutableStateOf(ConfigStore.lastWriteStatus()) }
+        val writeFailed = writeStatus.contains("失败") || writeStatus.contains("检查")
+        val writePending = writeStatus == "尚未写入"
+        val writeStatusLabel = when {
+            writeFailed -> "需检查"
+            writePending -> "未写入"
+            else -> "已同步"
+        }
+        val writeStatusColor = when {
+            writeFailed -> LiquidColors.error
+            writePending -> LiquidColors.warning
+            else -> LiquidColors.success
+        }
         val initial = remember { ConfigStore.glassParams() }
         var savePresetDialog by remember { mutableStateOf(false) }
         var clearConfigDialog by remember { mutableStateOf(false) }
@@ -469,6 +481,7 @@ class ConfigActivity : ComponentActivity() {
                 confirmButton = {
                     TextButton(onClick = {
                         val ok = ConfigStore.clearPersistentData()
+                        writeStatus = ConfigStore.lastWriteStatus()
                         Toast.makeText(context, if (ok) "配置已清除" else "清除不完整，请检查 Root 授权", Toast.LENGTH_LONG).show()
                         clearConfigDialog = false
                     }) { Text("清除", color = LiquidColors.error) }
@@ -543,22 +556,11 @@ class ConfigActivity : ComponentActivity() {
                                 .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    "LiquidFrame",
-                                    fontSize = 30.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = textPrimary(),
-                                    letterSpacing = (-0.7).sp,
-                                )
-                                Text(
-                                    "CAMERA MATERIAL WORKSPACE",
-                                    fontSize = 9.sp,
-                                    letterSpacing = 1.35.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = textSecondary(),
-                                )
-                            }
+                            WorkspaceHeader(
+                                title = "LiquidFrame",
+                                subtitle = "为相机水印打造的实时材质工作台",
+                                eyebrow = "CAMERA MODULE",
+                            )
 
                             GlassCard {
                                 Row(
@@ -569,7 +571,7 @@ class ConfigActivity : ComponentActivity() {
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text("模块状态", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = textPrimary())
                                         Text(
-                                            if (enabled) "已接管相机水印输出" else "模块处于暂停状态",
+                                            if (enabled) "功能开关已开启，下一次拍摄时应用" else "功能开关已关闭",
                                             fontSize = 12.sp,
                                             color = textSecondary(),
                                         )
@@ -597,12 +599,12 @@ class ConfigActivity : ComponentActivity() {
                                         Text(
                                             writeStatus,
                                             fontSize = 11.sp,
-                                            color = if (writeStatus.startsWith("写入失败")) LiquidColors.error else textSecondary(),
+                                            color = writeStatusColor,
                                         )
                                     }
                                     StatusPill(
-                                        text = if (writeStatus.startsWith("写入失败")) "需检查" else "已同步",
-                                        color = if (writeStatus.startsWith("写入失败")) LiquidColors.error else LiquidColors.success,
+                                        text = writeStatusLabel,
+                                        color = writeStatusColor,
                                     )
                                 }
                             }
@@ -715,10 +717,11 @@ class ConfigActivity : ComponentActivity() {
                                     .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                                 verticalArrangement = Arrangement.spacedBy(18.dp),
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("材质工作台", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = textPrimary())
-                                    Text("预览并调节 Liquid Glass 的光学表现", fontSize = 13.sp, color = textSecondary())
-                                }
+                                WorkspaceHeader(
+                                    title = "材质工作台",
+                                    subtitle = "调整液态玻璃的折射、色散与空间层次",
+                                    eyebrow = "MATERIAL",
+                                )
 
                                 GlassCard {
                                     Box(
@@ -839,10 +842,11 @@ class ConfigActivity : ComponentActivity() {
                                     .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
                                 verticalArrangement = Arrangement.spacedBy(18.dp),
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("胶囊与水印", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = textPrimary())
-                                    Text("决定照片底部显示哪些拍摄信息，以及它们如何排列", fontSize = 13.sp, color = textSecondary())
-                                }
+                                WorkspaceHeader(
+                                    title = "胶囊与水印",
+                                    subtitle = "管理拍摄信息、品牌标识与版式布局",
+                                    eyebrow = "CAPSULE",
+                                )
 
                                 GlassCard {
                                     Row(
@@ -981,10 +985,11 @@ class ConfigActivity : ComponentActivity() {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("运行日志", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = textPrimary())
-                                        Text("相机 Hook、渲染与配置写入记录", fontSize = 13.sp, color = textSecondary())
-                                    }
+                                    WorkspaceHeader(
+                                        title = "运行日志",
+                                        subtitle = "跟踪 Hook、渲染与 Root 配置写入",
+                                        eyebrow = "DIAGNOSTICS",
+                                    )
                                     androidx.compose.material3.TextButton(onClick = { logRefreshId++ }) {
                                         Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Text("刷新", modifier = Modifier.padding(start = 6.dp))
