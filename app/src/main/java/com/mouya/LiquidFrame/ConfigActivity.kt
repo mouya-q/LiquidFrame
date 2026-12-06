@@ -295,9 +295,11 @@ class ConfigActivity : ComponentActivity() {
         var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
         var writeStatus by remember { mutableStateOf(ConfigStore.lastWriteStatus()) }
         val writeFailed = writeStatus.contains("失败") || writeStatus.contains("检查")
-        val writePending = writeStatus == "尚未写入"
+        val writeCleared = writeStatus.startsWith("已清除")
+        val writePending = writeStatus == "尚未写入" || writeCleared
         val writeStatusLabel = when {
             writeFailed -> "需检查"
+            writeCleared -> "已清除"
             writePending -> "未写入"
             else -> "已同步"
         }
@@ -989,6 +991,7 @@ class ConfigActivity : ComponentActivity() {
                                         title = "运行日志",
                                         subtitle = "跟踪 Hook、渲染与 Root 配置写入",
                                         eyebrow = "DIAGNOSTICS",
+                                        modifier = Modifier.weight(1f),
                                     )
                                     androidx.compose.material3.TextButton(onClick = { logRefreshId++ }) {
                                         Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
