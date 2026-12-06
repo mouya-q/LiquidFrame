@@ -478,6 +478,8 @@ class ConfigActivity : ComponentActivity() {
                 presetRevision++
                 savePresetDialog = false
                 overwritePresetName = null
+            } else {
+                savePresetDialog = true
             }
         }
 
@@ -569,6 +571,7 @@ class ConfigActivity : ComponentActivity() {
                         }
                         if (existingName != null) {
                             overwritePresetName = existingName
+                            savePresetDialog = false
                         } else {
                             persistPreset(cleanName)
                         }
@@ -580,7 +583,10 @@ class ConfigActivity : ComponentActivity() {
 
         if (overwritePresetName != null) {
             AlertDialog(
-                onDismissRequest = { overwritePresetName = null },
+                onDismissRequest = {
+                    overwritePresetName = null
+                    savePresetDialog = true
+                },
                 title = { Text("覆盖已有预设？") },
                 text = {
                     Text("“$overwritePresetName”已经存在。覆盖后会替换它保存的材质参数。")
@@ -592,7 +598,10 @@ class ConfigActivity : ComponentActivity() {
                     }) { Text("覆盖") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { overwritePresetName = null }) { Text("返回修改") }
+                    TextButton(onClick = {
+                        overwritePresetName = null
+                        savePresetDialog = true
+                    }) { Text("返回修改") }
                 },
             )
         }
