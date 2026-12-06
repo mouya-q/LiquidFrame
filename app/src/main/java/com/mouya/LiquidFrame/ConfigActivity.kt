@@ -57,15 +57,17 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextButton as MaterialTextButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 import androidx.compose.runtime.Composable
@@ -483,6 +485,27 @@ class ConfigActivity : ComponentActivity() {
             }
         }
 
+        fun requestSavePreset() {
+            val cleanName = presetName.trim()
+            if (cleanName.isBlank()) {
+                Toast.makeText(context, "请先输入预设名称", Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (cleanName.lowercase(Locale.ROOT) in setOf("softglass", "edge clear", "edge soft", "night clear")) {
+                Toast.makeText(context, "这个名称属于内置预设，请换一个名称", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val existingName = customPresetNames.firstOrNull {
+                it.equals(cleanName, ignoreCase = true)
+            }
+            if (existingName != null) {
+                overwritePresetName = existingName
+                savePresetDialog = false
+            } else {
+                persistPreset(cleanName)
+            }
+        }
+
         fun resetDefaults() {
             val d = GlassParams.Default
             enabled = true
@@ -509,101 +532,6 @@ class ConfigActivity : ComponentActivity() {
             capsuleLogoPosition = "MIDDLE"
             capsuleScale = 1f
             presetLabel = "Softglass"
-        }
-
-        if (resetDefaultsDialog) {
-            AlertDialog(
-                onDismissRequest = { resetDefaultsDialog = false },
-                title = { Text("恢复全部默认值？") },
-                text = {
-                    Text("将重置模块开关、材质参数与胶囊布局。已保存的自定义预设不会被删除。")
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        resetDefaults()
-                        resetDefaultsDialog = false
-                        Toast.makeText(context, "已恢复默认配置", Toast.LENGTH_SHORT).show()
-                    }) { Text("恢复默认值") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { resetDefaultsDialog = false }) { Text("取消") }
-                },
-            )
-        }
-
-        if (clearConfigDialog) {
-            AlertDialog(
-                onDismissRequest = { clearConfigDialog = false },
-                title = { Text("清除所有配置？") },
-                text = { Text("将删除应用内配置、/data/local/tmp/lf_config.txt 以及自定义预设。此操作不可撤销。") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        val ok = ConfigStore.clearPersistentData()
-                        writeStatus = ConfigStore.lastWriteStatus()
-                        Toast.makeText(context, if (ok) "配置已清除" else "清除不完整，请检查 Root 授权", Toast.LENGTH_LONG).show()
-                        clearConfigDialog = false
-                    }) { Text("清除", color = LiquidColors.error) }
-                },
-                dismissButton = { TextButton(onClick = { clearConfigDialog = false }) { Text("取消") } },
-            )
-        }
-
-        if (savePresetDialog) {
-            AlertDialog(
-                onDismissRequest = { savePresetDialog = false },
-                title = { Text("保存材质预设") },
-                text = {
-                    OutlinedTextField(value = presetName, onValueChange = { presetName = it.take(32) }, singleLine = true, label = { Text("预设名称") })
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        val cleanName = presetName.trim()
-                        if (cleanName.isBlank()) {
-                            Toast.makeText(context, "请先输入预设名称", Toast.LENGTH_SHORT).show()
-                            return@TextButton
-                        }
-                        if (cleanName.lowercase(Locale.ROOT) in setOf("softglass", "edge clear", "edge soft", "night clear")) {
-                            Toast.makeText(context, "这个名称属于内置预设，请换一个名称", Toast.LENGTH_SHORT).show()
-                            return@TextButton
-                        }
-                        val existingName = customPresetNames.firstOrNull {
-                            it.equals(cleanName, ignoreCase = true)
-                        }
-                        if (existingName != null) {
-                            overwritePresetName = existingName
-                            savePresetDialog = false
-                        } else {
-                            persistPreset(cleanName)
-                        }
-                    }) { Text("保存") }
-                },
-                dismissButton = { TextButton(onClick = { savePresetDialog = false }) { Text("取消") } },
-            )
-        }
-
-        if (overwritePresetName != null) {
-            AlertDialog(
-                onDismissRequest = {
-                    overwritePresetName = null
-                    savePresetDialog = true
-                },
-                title = { Text("覆盖已有预设？") },
-                text = {
-                    Text("“$overwritePresetName”已经存在。覆盖后会替换它保存的材质参数。")
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        overwritePresetName?.let { persistPreset(it) }
-                        overwritePresetName = null
-                    }) { Text("覆盖") }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        overwritePresetName = null
-                        savePresetDialog = true
-                    }) { Text("返回修改") }
-                },
-            )
         }
 
         Box(Modifier.fillMaxSize()) {
@@ -636,6 +564,139 @@ class ConfigActivity : ComponentActivity() {
                         .fillMaxSize()
                         .padding(bottom = paddingValues.calculateBottomPadding()),
                 ) {
+                    if (resetDefaultsDialog) {
+                        OverlayDialog(
+                            show = true,
+                            title = "恢复全部默认值？",
+                            summary = "将重置模块开关、材质参数与胶囊布局。已保存的自定义预设不会被删除。",
+                            onDismissRequest = { resetDefaultsDialog = false },
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MiuixTextButton(
+                                    text = "取消",
+                                    onClick = { resetDefaultsDialog = false },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                MiuixTextButton(
+                                    text = "恢复默认值",
+                                    onClick = {
+                                        resetDefaults()
+                                        resetDefaultsDialog = false
+                                        Toast.makeText(context, "已恢复默认配置", Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                                )
+                            }
+                        }
+                    }
+
+                    if (clearConfigDialog) {
+                        OverlayDialog(
+                            show = true,
+                            title = "清除所有配置？",
+                            summary = "将删除应用内配置、/data/local/tmp/lf_config.txt 以及自定义预设。此操作不可撤销。",
+                            onDismissRequest = { clearConfigDialog = false },
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MiuixTextButton(
+                                    text = "取消",
+                                    onClick = { clearConfigDialog = false },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                MiuixTextButton(
+                                    text = "清除",
+                                    onClick = {
+                                        val ok = ConfigStore.clearPersistentData()
+                                        writeStatus = ConfigStore.lastWriteStatus()
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) "配置已清除" else "清除不完整，请检查 Root 授权",
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                        clearConfigDialog = false
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = MiuixButtonDefaults.textButtonColors(textColor = LiquidColors.error),
+                                )
+                            }
+                        }
+                    }
+
+                    if (savePresetDialog) {
+                        OverlayDialog(
+                            show = true,
+                            title = "保存材质预设",
+                            onDismissRequest = { savePresetDialog = false },
+                        ) {
+                            MiuixTextField(
+                                value = presetName,
+                                onValueChange = { presetName = it.take(32) },
+                                label = "预设名称",
+                                useLabelAsPlaceholder = true,
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MiuixTextButton(
+                                    text = "取消",
+                                    onClick = { savePresetDialog = false },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                MiuixTextButton(
+                                    text = "保存",
+                                    onClick = ::requestSavePreset,
+                                    modifier = Modifier.weight(1f),
+                                    colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                                )
+                            }
+                        }
+                    }
+
+                    if (overwritePresetName != null) {
+                        OverlayDialog(
+                            show = true,
+                            title = "覆盖已有预设？",
+                            summary = "“$overwritePresetName”已经存在。覆盖后会替换它保存的材质参数。",
+                            onDismissRequest = {
+                                overwritePresetName = null
+                                savePresetDialog = true
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MiuixTextButton(
+                                    text = "返回修改",
+                                    onClick = {
+                                        overwritePresetName = null
+                                        savePresetDialog = true
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                MiuixTextButton(
+                                    text = "覆盖",
+                                    onClick = {
+                                        overwritePresetName?.let { persistPreset(it) }
+                                        overwritePresetName = null
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                                )
+                            }
+                        }
+                    }
+
                     LiquidPageTransition(
                         page = currentPage,
                     ) { page ->
@@ -1085,12 +1146,12 @@ class ConfigActivity : ComponentActivity() {
                                         enter = expandVertically() + fadeIn(),
                                         exit = shrinkVertically() + fadeOut(),
                                     ) {
-                                        OutlinedTextField(
+                                        MiuixTextField(
                                             value = capsuleModel,
                                             onValueChange = { if (it.length <= 32) capsuleModel = it },
                                             singleLine = true,
-                                            label = { Text("设备名称", fontSize = 13.sp, color = textSecondary()) },
-                                            placeholder = { Text("输入自定义机型文字", fontSize = 13.sp, color = textSecondary()) },
+                                            label = "设备名称",
+                                            useLabelAsPlaceholder = true,
                                             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
                                         )
                                     }
@@ -1149,7 +1210,7 @@ class ConfigActivity : ComponentActivity() {
                                         eyebrow = "DIAGNOSTICS",
                                         modifier = Modifier.weight(1f),
                                     )
-                                    androidx.compose.material3.TextButton(onClick = { logRefreshId++ }) {
+                                    MaterialTextButton(onClick = { logRefreshId++ }) {
                                         Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Text("刷新", modifier = Modifier.padding(start = 6.dp))
                                     }
@@ -1193,7 +1254,7 @@ class ConfigActivity : ComponentActivity() {
                                             Text("logcat -s LiquidFrame", fontSize = 11.sp, color = textSecondary())
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            androidx.compose.material3.TextButton(onClick = {
+                                            MaterialTextButton(onClick = {
                                                 val content = logText.takeLast(500).joinToString("\n")
                                                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                                 clipboard.setPrimaryClip(ClipData.newPlainText("LiquidFrame Log", content))
@@ -1202,7 +1263,7 @@ class ConfigActivity : ComponentActivity() {
                                                 Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Text("复制")
                                             }
-                                            androidx.compose.material3.TextButton(onClick = {
+                                            MaterialTextButton(onClick = {
                                                 logScope.launch {
                                                     withContext(Dispatchers.IO) { LFLogger.clear() }
                                                     logText = emptyList()
