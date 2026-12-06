@@ -317,6 +317,7 @@ class ConfigActivity : ComponentActivity() {
         }
         val initial = remember { ConfigStore.glassParams() }
         var savePresetDialog by remember { mutableStateOf(false) }
+        var overwritePresetName by remember { mutableStateOf<String?>(null) }
         var resetDefaultsDialog by remember { mutableStateOf(false) }
         var clearConfigDialog by remember { mutableStateOf(false) }
         var presetName by remember { mutableStateOf("") }
@@ -452,6 +453,34 @@ class ConfigActivity : ComponentActivity() {
             presetLabel = "自定义"
         }
 
+        fun persistPreset(name: String) {
+            val values = ConfigStore.snapshot().apply {
+                this[ConfigStore.KEY_BAND] = band.toString()
+                this[ConfigStore.KEY_AMOUNT] = amount.toString()
+                this[ConfigStore.KEY_BLUR] = blur.toString()
+                this[ConfigStore.KEY_LIFT] = lift.toString()
+                this[ConfigStore.KEY_TINT] = tint.toString()
+                this[ConfigStore.KEY_RIM] = rim.toString()
+                this[ConfigStore.KEY_ANGLE] = angle.toString()
+                this[ConfigStore.KEY_DEPTH] = depth.toString()
+                this[ConfigStore.KEY_ADAPTIVE] = adaptive.toString()
+                this[ConfigStore.KEY_PRESERVE] = preserveContent.toString()
+                this[ConfigStore.KEY_DISPERSION] = dispersion.toString()
+            }
+            val ok = ConfigStore.savePreset(name, values)
+            Toast.makeText(
+                context,
+                if (ok) "预设已保存" else "保存失败，请检查 Root 权限",
+                Toast.LENGTH_SHORT,
+            ).show()
+            if (ok) {
+                presetLabel = name
+                presetRevision++
+                savePresetDialog = false
+                overwritePresetName = null
+            }
+        }
+
         fun resetDefaults() {
             val d = GlassParams.Default
             enabled = true
@@ -535,24 +564,36 @@ class ConfigActivity : ComponentActivity() {
                             Toast.makeText(context, "这个名称属于内置预设，请换一个名称", Toast.LENGTH_SHORT).show()
                             return@TextButton
                         }
-                        val values = ConfigStore.snapshot().apply {
-                            this[ConfigStore.KEY_BAND] = band.toString(); this[ConfigStore.KEY_AMOUNT] = amount.toString()
-                            this[ConfigStore.KEY_BLUR] = blur.toString(); this[ConfigStore.KEY_LIFT] = lift.toString()
-                            this[ConfigStore.KEY_TINT] = tint.toString(); this[ConfigStore.KEY_RIM] = rim.toString()
-                            this[ConfigStore.KEY_ANGLE] = angle.toString(); this[ConfigStore.KEY_DEPTH] = depth.toString()
-                            this[ConfigStore.KEY_ADAPTIVE] = adaptive.toString(); this[ConfigStore.KEY_PRESERVE] = preserveContent.toString()
-                            this[ConfigStore.KEY_DISPERSION] = dispersion.toString()
+                        val existingName = customPresetNames.firstOrNull {
+                            it.equals(cleanName, ignoreCase = true)
                         }
-                        val ok = ConfigStore.savePreset(cleanName, values)
-                        Toast.makeText(context, if (ok) "预设已保存" else "保存失败，请检查 Root 权限", Toast.LENGTH_SHORT).show()
-                        if (ok) {
-                            presetLabel = cleanName
-                            presetRevision++
+                        if (existingName != null) {
+                            overwritePresetName = existingName
+                        } else {
+                            persistPreset(cleanName)
                         }
-                        savePresetDialog = false
                     }) { Text("保存") }
                 },
                 dismissButton = { TextButton(onClick = { savePresetDialog = false }) { Text("取消") } },
+            )
+        }
+
+        if (overwritePresetName != null) {
+            AlertDialog(
+                onDismissRequest = { overwritePresetName = null },
+                title = { Text("覆盖已有预设？") },
+                text = {
+                    Text("“$overwritePresetName”已经存在。覆盖后会替换它保存的材质参数。")
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        overwritePresetName?.let { persistPreset(it) }
+                        overwritePresetName = null
+                    }) { Text("覆盖") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { overwritePresetName = null }) { Text("返回修改") }
+                },
             )
         }
 
