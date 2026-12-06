@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -35,6 +36,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
@@ -68,19 +70,16 @@ fun LiquidBackdropProvider(
     val backdrop = rememberLayerBackdrop()
     val dark = isSystemInDarkTheme()
     val imageBitmap = image?.let { remember(it) { it.asImageBitmap() } }
-    val miuixBackdrop = rememberMiuixLayerBackdrop(
-        onDraw = {
-            // Forward into the kyant recording so both glass systems sample the same
-            // pixels; drawing the photo twice would double the capture cost.
-            with(backdrop) {
-                drawBackdrop(density = this@rememberMiuixLayerBackdrop)
-            }
-        },
-    )
+    val miuixBackdrop = rememberMiuixLayerBackdrop()
     Box(modifier.fillMaxSize()) {
         // Glass needs something behind it. A flat colour here makes every
         // blur/lens surface read as plain white, so the photo is the layer.
-        Canvas(Modifier.layerBackdrop(backdrop).fillMaxSize()) {
+        Canvas(
+            Modifier
+                .layerBackdrop(backdrop)
+                .miuixLayerBackdrop(miuixBackdrop)
+                .fillMaxSize(),
+        ) {
             if (imageBitmap != null) {
                 drawImage(
                     image = imageBitmap,

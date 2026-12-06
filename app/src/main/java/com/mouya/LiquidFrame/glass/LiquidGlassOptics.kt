@@ -749,7 +749,7 @@ object LiquidGlassOptics {
                 if (rimStrength > 0f) {
                     val bandBand = gaussianBand(-sd, rimWidth, rimBlur)
                     if (bandBand > 0.001f) {
-                        val dotDir = g[0] * highlightDirX + g[1] * highlightDirY
+                        val dotDir = gradient[0] * highlightDirX + gradient[1] * highlightDirY
                         val directional = kotlin.math.abs(dotDir).pow(params.highlightFalloff)
                         val rim = bandBand * rimStrength *
                                 (params.rimAmbient + (1f - params.rimAmbient) * directional) *
