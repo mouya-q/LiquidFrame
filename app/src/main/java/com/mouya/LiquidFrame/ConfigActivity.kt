@@ -104,6 +104,7 @@ import com.mouya.LiquidFrame.ui.LiquidPageTransition
 import com.mouya.LiquidFrame.ui.LiquidSliderRow
 import com.mouya.LiquidFrame.ui.LiquidDropdownRow
 import com.mouya.LiquidFrame.ui.LiquidToggleRow
+import com.mouya.LiquidFrame.ui.MaterialPresetTile
 import com.mouya.LiquidFrame.ui.SettingDivider
 import com.mouya.LiquidFrame.ui.SettingDropdownRow
 import com.mouya.LiquidFrame.ui.SettingRow
@@ -315,14 +316,9 @@ class ConfigActivity : ComponentActivity() {
         var presetName by remember { mutableStateOf("") }
         var presetLabel by remember { mutableStateOf("Softglass") }
         var presetRevision by remember { mutableIntStateOf(0) }
-        val presetOptions = remember(presetRevision) {
-            buildList {
-                add("Softglass")
-                add("Edge Clear")
-                add("Edge Soft")
-                add("Night Clear")
-                ConfigStore.presetNames().forEach { add(it) }
-            }
+        val customPresetNames = remember(presetRevision) { ConfigStore.presetNames() }
+        val presetOptions = remember(customPresetNames) {
+            listOf("Softglass", "Edge Clear", "Edge Soft", "Night Clear") + customPresetNames
         }
 
         var enabled by remember { mutableStateOf(ConfigStore.isEnabled()) }
@@ -772,23 +768,58 @@ class ConfigActivity : ComponentActivity() {
                                 }
 
                                 SettingSection("材质预设", collapsible = true, initiallyExpanded = true) {
-                                    LiquidDropdownRow(
-                                        label = "当前材质",
-                                        subtitle = "选择内置风格或载入已保存的自定义预设",
-                                        options = presetOptions,
-                                        selectedIndex = presetOptions.indexOf(presetLabel).coerceAtLeast(0),
-                                        onSelected = { index ->
-                                            val name = presetOptions[index]
-                                            when {
-                                                name == "Softglass" || name == "Edge Clear" ||
-                                                    name == "Edge Soft" || name == "Night Clear" -> applyBuiltInPreset(name)
-                                                else -> ConfigStore.loadPreset(name)?.let {
-                                                    applyPresetValues(it)
-                                                    presetLabel = name
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            MaterialPresetTile(
+                                                title = "Softglass",
+                                                subtitle = "均衡、柔和的玻璃质感",
+                                                selected = presetLabel == "Softglass",
+                                                modifier = Modifier.weight(1f),
+                                                onClick = { applyBuiltInPreset("Softglass") },
+                                            )
+                                            MaterialPresetTile(
+                                                title = "Edge Clear",
+                                                subtitle = "更清晰的边缘折射",
+                                                selected = presetLabel == "Edge Clear",
+                                                modifier = Modifier.weight(1f),
+                                                onClick = { applyBuiltInPreset("Edge Clear") },
+                                            )
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            MaterialPresetTile(
+                                                title = "Edge Soft",
+                                                subtitle = "低干扰的柔和边缘",
+                                                selected = presetLabel == "Edge Soft",
+                                                modifier = Modifier.weight(1f),
+                                                onClick = { applyBuiltInPreset("Edge Soft") },
+                                            )
+                                            MaterialPresetTile(
+                                                title = "Night Clear",
+                                                subtitle = "暗色画面的清透折射",
+                                                selected = presetLabel == "Night Clear",
+                                                modifier = Modifier.weight(1f),
+                                                onClick = { applyBuiltInPreset("Night Clear") },
+                                            )
+                                        }
+                                    }
+                                    if (customPresetNames.isNotEmpty()) {
+                                        SettingDivider(Modifier.padding(vertical = 4.dp))
+                                        LiquidDropdownRow(
+                                            label = "自定义预设",
+                                            subtitle = "选择此前保存的材质配置",
+                                            options = listOf("选择预设") + customPresetNames,
+                                            selectedIndex = customPresetNames.indexOf(presetLabel).let { if (it < 0) 0 else it + 1 },
+                                            onSelected = { index ->
+                                                if (index > 0) {
+                                                    val name = customPresetNames[index - 1]
+                                                    ConfigStore.loadPreset(name)?.let {
+                                                        applyPresetValues(it)
+                                                        presetLabel = name
+                                                    }
                                                 }
-                                            }
-                                        },
-                                    )
+                                            },
+                                        )
+                                    }
                                     SettingDivider()
                                     SettingRow(
                                         title = "保存当前材质",
