@@ -22,10 +22,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,30 +62,22 @@ val LocalMiuixBackdrop = staticCompositionLocalOf<MiuixBackdrop?> { null }
 @Composable
 fun LiquidBackdropProvider(
     modifier: Modifier = Modifier,
-    image: android.graphics.Bitmap? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
     val dark = isSystemInDarkTheme()
-    val imageBitmap = image?.let { remember(it) { it.asImageBitmap() } }
     val miuixBackdrop = rememberMiuixLayerBackdrop()
+    val surface = if (dark) Color(0xFF0B0B0D) else Color(0xFFFFFFFF)
     Box(modifier.fillMaxSize()) {
-        // Glass needs something behind it. A flat colour here makes every
-        // blur/lens surface read as plain white, so the photo is the layer.
+        // The app canvas stays a solid theme surface. The imported photo belongs
+        // to the material preview card, never to the window backdrop.
         Canvas(
             Modifier
                 .layerBackdrop(backdrop)
                 .miuixLayerBackdrop(miuixBackdrop)
                 .fillMaxSize(),
         ) {
-            if (imageBitmap != null) {
-                drawImage(
-                    image = imageBitmap,
-                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-                )
-            } else {
-                drawRect(if (dark) Color(0xFF0B0B0D) else Color(0xFFFFFFFF))
-            }
+            drawRect(surface)
         }
         CompositionLocalProvider(
             LocalLiquidBackdrop provides backdrop,
