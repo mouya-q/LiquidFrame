@@ -5,6 +5,12 @@
          Glass rendering is already gated on TIRAMISU at runtime, and everything below
          that falls back to plain surfaces, so the module still installs on 26. -->
     <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
+    <queries>
+        <package android:name="com.android.camera" />
+        <package android:name="org.lsposed.manager" />
+        <package android:name="org.meowcat.edxposed.manager" />
+        <package android:name="de.robv.android.xposed.installer" />
+    </queries>
     <application
         android:allowBackup="false"
         android:label="LiquidFrame"
