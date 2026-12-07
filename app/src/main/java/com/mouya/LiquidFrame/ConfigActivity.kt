@@ -1321,6 +1321,7 @@ class ConfigActivity : ComponentActivity() {
                             versionName = BuildConfig.VERSION_NAME,
                             versionCode = BuildConfig.VERSION_CODE,
                             onOpenLogs = { currentPage = LiquidPage.Log },
+                            onRestartCamera = ::restartCamera,
                             modifier = Modifier.fillMaxSize(),
                         )
                      }
@@ -1330,6 +1331,27 @@ class ConfigActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun restartCamera() {
+        val restart = Intent("com.mouya.LiquidFrame.ACTION_RESTART_CAMERA")
+            .setPackage("com.android.camera")
+        try {
+            sendBroadcast(restart)
+        } catch (t: Exception) {
+            Log.w(TAG, "restart broadcast failed: " + t.javaClass.simpleName)
+        }
+        for (pkg in arrayOf("com.android.camera", "com.miui.camera")) {
+            try {
+                packageManager.getApplicationInfo(pkg, 0)
+                packageManager.javaClass
+                    .getMethod("forceStopPackage", String::class.java)
+                    .invoke(packageManager, pkg)
+            } catch (t: Exception) {
+                Log.w(TAG, "forceStopPackage $pkg failed: " + t.javaClass.simpleName)
+            }
+        }
+        Toast.makeText(this, "已发送相机重启请求", Toast.LENGTH_SHORT).show()
     }
 
     private fun replaceDisplayedPreview(bitmap: Bitmap) {
