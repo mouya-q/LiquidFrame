@@ -158,7 +158,7 @@ class ConfigActivity : ComponentActivity() {
     private val previewGeneration = AtomicLong(0L)
     private val backdropLoadGeneration = AtomicLong(0L)
     private var previewRunnable: Runnable? = null
-    private var basePhoto: Bitmap? = null
+    private var previewSourcePhoto: Bitmap? = null
     private var displayedPreviewBitmap: Bitmap? = null
     private var previewSourceRevision = mutableIntStateOf(0)
 
@@ -183,7 +183,7 @@ class ConfigActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = !darkUi
         }
 
-        basePhoto = loadAssetBackdrop() ?: buildSamplePhoto(PREVIEW_W, PREVIEW_H)
+        previewSourcePhoto = loadAssetPreviewPhoto() ?: buildSamplePhoto(PREVIEW_W, PREVIEW_H)
         setContent {
             val dark = isDark()
             val colors = if (dark) darkColorScheme(
@@ -219,12 +219,12 @@ class ConfigActivity : ComponentActivity() {
         previewExecutor.shutdownNow()
         displayedPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
         displayedPreviewBitmap = null
-        basePhoto?.let { if (!it.isRecycled) it.recycle() }
-        basePhoto = null
+        previewSourcePhoto?.let { if (!it.isRecycled) it.recycle() }
+        previewSourcePhoto = null
         super.onDestroy()
     }
 
-    private fun chooseBackdrop() {
+    private fun choosePreviewPhoto() {
         pickBackdrop.launch(arrayOf("image/*"))
     }
 
@@ -267,7 +267,7 @@ class ConfigActivity : ComponentActivity() {
                     return@post
                 }
 
-                basePhoto = cropped
+                previewSourcePhoto = cropped
                 previewSourceRevision.intValue++
             }
         }
@@ -902,11 +902,11 @@ class ConfigActivity : ComponentActivity() {
                                                 .size(34.dp)
                                                 .clip(RoundedCornerShape(50))
                                                 .background(ComposeColor.Black.copy(alpha = 0.42f))
-                                                .clickable(onClick = ::chooseBackdrop),
+                                                .clickable(onClick = ::choosePreviewPhoto),
                                         ) {
                                             Icon(
                                                 Icons.Outlined.Image,
-                                                contentDescription = "更换预览背景",
+                                                contentDescription = "更换预览照片",
                                                 tint = ComposeColor.White,
                                                 modifier = Modifier.align(Alignment.Center).size(17.dp),
                                             )
@@ -1476,7 +1476,7 @@ class ConfigActivity : ComponentActivity() {
         previewRunnable?.let(mainHandler::removeCallbacks)
         val scheduled = Runnable {
             val generation = previewGeneration.incrementAndGet()
-            val source = basePhoto
+            val source = previewSourcePhoto
             if (source == null || source.isRecycled) return@Runnable
             val copy = try { source.copy(Bitmap.Config.ARGB_8888, true) } catch (t: Throwable) {
                 Log.w(TAG, "schedulePreview copy failed: ${t.javaClass.simpleName}: ${t.message}")
@@ -1611,7 +1611,7 @@ class ConfigActivity : ComponentActivity() {
         } catch (_: Throwable) { null }
     }
 
-    private fun loadAssetBackdrop(): Bitmap? {
+    private fun loadAssetPreviewPhoto(): Bitmap? {
         return try {
             assets.open("background-a.jpg").use { stream ->
                 val decoded = BitmapFactory.decodeStream(stream)
@@ -1622,7 +1622,7 @@ class ConfigActivity : ComponentActivity() {
                 } else null
             }
         } catch (t: Throwable) {
-            Log.w(TAG, "loadAssetBackdrop failed: ${t.javaClass.simpleName}: ${t.message}")
+            Log.w(TAG, "loadAssetPreviewPhoto failed: ${t.javaClass.simpleName}: ${t.message}")
             null
         }
     }
