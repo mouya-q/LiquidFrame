@@ -72,7 +72,7 @@ fun LiquidBackdropProvider(
     val dark = isSystemInDarkTheme()
     val pageMiuixBackdrop = rememberMiuixLayerBackdrop()
     val dockMiuixBackdrop = rememberMiuixLayerBackdrop()
-    val surface = if (dark) Color(0xFF0B0B0D) else Color(0xFFFFFFFF)
+    val surface = if (dark) Color(0xFF0B0B0D) else Color(0xFFF6F6F6)
 
     Box(modifier.fillMaxSize()) {
         Box(
