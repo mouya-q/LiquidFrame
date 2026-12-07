@@ -65,24 +65,43 @@ fun LiquidBackdropProvider(
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val backdrop = rememberLayerBackdrop()
+    // Page controls sample the static surface. The dock gets a separate recording of
+    // the composed page; it must never be read by the page it is recording.
+    val pageBackdrop = rememberLayerBackdrop()
+    val dockBackdrop = rememberLayerBackdrop()
     val dark = isSystemInDarkTheme()
-    val miuixBackdrop = rememberMiuixLayerBackdrop()
+    val pageMiuixBackdrop = rememberMiuixLayerBackdrop()
+    val dockMiuixBackdrop = rememberMiuixLayerBackdrop()
     val surface = if (dark) Color(0xFF0B0B0D) else Color(0xFFFFFFFF)
+
     Box(modifier.fillMaxSize()) {
         Box(
-            Modifier.fillMaxSize().layerBackdrop(backdrop).miuixLayerBackdrop(miuixBackdrop),
+            Modifier
+                .fillMaxSize()
+                .layerBackdrop(dockBackdrop)
+                .miuixLayerBackdrop(dockMiuixBackdrop),
         ) {
-            Canvas(Modifier.fillMaxSize()) { drawRect(surface) }
+            Canvas(
+                Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(pageBackdrop)
+                    .miuixLayerBackdrop(pageMiuixBackdrop),
+            ) {
+                drawRect(surface)
+            }
             CompositionLocalProvider(
-                LocalLiquidBackdrop provides backdrop,
-                LocalMiuixBackdrop provides miuixBackdrop,
-            ) { content() }
+                LocalLiquidBackdrop provides pageBackdrop,
+                LocalMiuixBackdrop provides pageMiuixBackdrop,
+            ) {
+                content()
+            }
         }
         CompositionLocalProvider(
-            LocalLiquidBackdrop provides backdrop,
-            LocalMiuixBackdrop provides miuixBackdrop,
-        ) { overlay() }
+            LocalLiquidBackdrop provides dockBackdrop,
+            LocalMiuixBackdrop provides dockMiuixBackdrop,
+        ) {
+            overlay()
+        }
     }
 }
 
