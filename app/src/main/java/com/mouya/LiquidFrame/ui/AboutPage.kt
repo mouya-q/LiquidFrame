@@ -73,6 +73,7 @@ fun AboutPage(
     versionName: String,
     versionCode: Int,
     onOpenLogs: () -> Unit,
+    onRestartCamera: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -166,6 +167,15 @@ fun AboutPage(
                     SettingRow(
                         title = "技术栈",
                         subtitle = "Xposed · Compose · RuntimeShader",
+                    )
+                }
+
+                SettingSection("常用操作", surfaceAlpha = cardAlpha, softBlur = true) {
+                    SettingRow(
+                        title = "重启相机",
+                        subtitle = "应用最新的水印设置",
+                        trailing = { Text("执行", color = LiquidColors.blue, fontSize = 13.sp) },
+                        onClick = onRestartCamera,
                     )
                 }
 
