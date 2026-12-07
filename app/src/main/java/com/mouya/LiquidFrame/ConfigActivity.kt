@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.InputTransformation
@@ -548,7 +549,7 @@ class ConfigActivity : ComponentActivity() {
                             onPageSelected = { currentPage = it },
                             modifier = Modifier.widthIn(max = 620.dp)
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp, bottom = 5.dp),
+                                .padding(start = 24.dp, end = 24.dp, bottom = 5.dp),
                         )
                     }
                 },
