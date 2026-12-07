@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -104,6 +105,8 @@ import com.mouya.LiquidFrame.glass.LogoPosition
 import com.mouya.LiquidFrame.glass.PanelRect
 import com.mouya.LiquidFrame.ui.AboutPage
 import com.mouya.LiquidFrame.ui.GlassBottomBar
+import com.mouya.LiquidFrame.ui.DockContentClearance
+import com.mouya.LiquidFrame.ui.DockHostHeight
 import com.mouya.LiquidFrame.ui.GlassCard
 import com.mouya.LiquidFrame.ui.LiquidBackdropProvider
 import com.mouya.LiquidFrame.ui.LiquidColors
@@ -157,7 +160,7 @@ class ConfigActivity : ComponentActivity() {
     private var previewRunnable: Runnable? = null
     private var basePhoto: Bitmap? = null
     private var displayedPreviewBitmap: Bitmap? = null
-    private var backdropRevision = mutableIntStateOf(0)
+    private var previewSourceRevision = mutableIntStateOf(0)
 
     private val pickBackdrop = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) loadBackdrop(uri)
@@ -265,7 +268,7 @@ class ConfigActivity : ComponentActivity() {
                 }
 
                 basePhoto = cropped
-                backdropRevision.intValue++
+                previewSourceRevision.intValue++
             }
         }
     }
@@ -356,8 +359,8 @@ class ConfigActivity : ComponentActivity() {
         var angle by remember { mutableFloatStateOf(initial.highlightAngleDeg) }
         var depth by remember { mutableFloatStateOf(initial.depthEffect) }
 
-        val currentBackdropRevision = backdropRevision.intValue
-        LaunchedEffect(currentBackdropRevision) {
+        val currentPreviewSourceRevision = previewSourceRevision.intValue
+        LaunchedEffect(currentPreviewSourceRevision) {
             schedulePreview { bitmap ->
                 replaceDisplayedPreview(bitmap)
                 previewBitmap = bitmap
@@ -540,34 +543,17 @@ class ConfigActivity : ComponentActivity() {
         }
 
         Box(Modifier.fillMaxSize()) {
-            // backdropRevision keys the recomposition: basePhoto is a plain
-            // field, so replacing it must be signalled through this state.
-            val backdropPhoto = remember(backdropRevision.intValue) { basePhoto }
-            LiquidBackdropProvider(Modifier.fillMaxSize(), image = backdropPhoto) {
+            LiquidBackdropProvider(Modifier.fillMaxSize()) {
                 // Miuix hosts dropdown popups in its Scaffold's popup host; without one
                 // the glass panels would be composed but never drawn.
                 MiuixScaffold(
                     containerColor = ComposeColor.Transparent,
-                    bottomBar = {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            GlassBottomBar(
-                                currentPage = currentPage,
-                                onPageSelected = { currentPage = it },
-                                modifier = Modifier
-                                    .widthIn(max = 620.dp)
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 8.dp),
-                            )
-                        }
-                    },
                 ) { paddingValues ->
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .padding(bottom = paddingValues.calculateBottomPadding()),
+                        .padding(bottom = paddingValues.calculateBottomPadding())
+                        .consumeWindowInsets(paddingValues),
                 ) {
                     OverlayDialog(
                             show = resetDefaultsDialog,
@@ -711,7 +697,7 @@ class ConfigActivity : ComponentActivity() {
                                 .fillMaxWidth()
                                 .fillMaxHeight()
                                 .verticalScroll(homeScroll)
-                                .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
+                                .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp + DockContentClearance)),
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
                             WorkspaceHeader(
@@ -874,7 +860,7 @@ class ConfigActivity : ComponentActivity() {
                                     .fillMaxWidth()
                                     .fillMaxHeight()
                                     .verticalScroll(glassScroll)
-                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
+                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp + DockContentClearance)),
                                 verticalArrangement = Arrangement.spacedBy(18.dp),
                             ) {
                                 WorkspaceHeader(
@@ -1058,7 +1044,7 @@ class ConfigActivity : ComponentActivity() {
                                     .fillMaxWidth()
                                     .fillMaxHeight()
                                     .verticalScroll(capsuleScroll)
-                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
+                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp + DockContentClearance)),
                                 verticalArrangement = Arrangement.spacedBy(18.dp),
                             ) {
                                 WorkspaceHeader(
@@ -1228,7 +1214,7 @@ class ConfigActivity : ComponentActivity() {
                                     .fillMaxWidth()
                                     .fillMaxHeight()
                                     .verticalScroll(logScroll)
-                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp)),
+                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp + DockContentClearance)),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
                                 OverlayDialog(
@@ -1455,6 +1441,22 @@ class ConfigActivity : ComponentActivity() {
                          )
                      }
                         }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(DockHostHeight),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        GlassBottomBar(
+                            currentPage = currentPage,
+                            onPageSelected = { currentPage = it },
+                            modifier = Modifier
+                                .widthIn(max = 620.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 8.dp),
+                        )
                     }
                 }
                 }
