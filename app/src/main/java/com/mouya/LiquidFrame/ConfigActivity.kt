@@ -870,7 +870,7 @@ class ConfigActivity : ComponentActivity() {
                             GlassCard {
                                 HomeInfoRow("系统版本", systemVersion)
                                 HomeInfoRow("应用版本", appVersion)
-                                HomeInfoRow("Xposed 框架", xposedVersion)
+                                HomeInfoRow("LSPosed 管理器", xposedVersion)
                                 HomeInfoRow("相机版本", cameraVersion)
                                 HomeInfoRow("设备型号", deviceModel, bottom = false)
                             }
