@@ -352,11 +352,13 @@ fun SettingSection(
                 .padding(start = 4.dp, end = 4.dp, bottom = 8.dp, top = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SmallTitle(
-                text = title,
+            Text(
+                title.uppercase(Locale.ROOT),
+                color = textSecondary(),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.6.sp,
                 modifier = Modifier.weight(1f),
-                textColor = textSecondary(),
-                insideMargin = PaddingValues(0.dp),
             )
             if (collapsible) {
                 Icon(
@@ -377,47 +379,20 @@ fun SettingSection(
             exit = shrinkVertically(shrinkTowards = Alignment.Top) +
                     fadeOut(animationSpec = tween(durationMillis = 110)),
         ) {
-            val radius = LiquidShapes.compact
-            val backdrop = miuixGlassBackdrop()
+            val shape = LiquidShapes.compact
             val surface = glassContainer(surfaceAlpha)
-            val cardLayer = when {
-                softBlur -> Modifier
-                    .shadow(
-                        16.dp,
-                        radius,
-                        ambientColor = Color.Black.copy(alpha = 0.10f),
-                        spotColor = Color.Black.copy(alpha = 0.10f),
-                    )
-                    .liquidBackdropBlur(
-                        shape = radius,
-                        blurRadius = 22.dp,
-                        surfaceColor = surface,
-                    )
-                    .border(0.5.dp, separatorColor().copy(alpha = 0.55f), radius)
-
-                backdrop != null -> Modifier.glass(
-                    backdrop = backdrop,
-                    shape = GlassShape(18.dp),
-                )
-
-                else -> Modifier
-            }
-            val cardColor = if (softBlur || backdrop != null) {
-                Color.Transparent
+            val cardSurface = if (softBlur) {
+                Modifier
+                    .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.10f))
+                    .liquidBackdropBlur(shape = shape, blurRadius = 22.dp, surfaceColor = surface)
+                    .border(0.5.dp, separatorColor().copy(alpha = 0.55f), shape)
             } else {
-                MiuixTheme.colorScheme.surfaceContainer.copy(
-                    alpha = (surfaceAlpha ?: 0.72f).coerceIn(0.08f, 1f),
-                )
+                Modifier.liquidGlassCard(shape = shape, cornerRadius = 16.dp, glass = surface)
             }
-
-            MiuixCard(
-                modifier = Modifier.fillMaxWidth().then(cardLayer),
-                cornerRadius = 18.dp,
-                insideMargin = PaddingValues(0.dp),
-                colors = CardDefaults.defaultColors(color = cardColor),
-            ) {
-                content()
-            }
+            Column(
+                modifier = Modifier.fillMaxWidth().then(cardSurface),
+                content = content,
+            )
         }
     }
 }
@@ -429,7 +404,6 @@ fun SettingRow(
     trailing: @Composable () -> Unit = {},
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
-    leading: (@Composable () -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -459,14 +433,6 @@ fun SettingRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        if (leading != null) {
-            Box(
-                modifier = Modifier.padding(end = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                leading()
-            }
-        }
         Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
             Text(
                 title,
