@@ -1,10 +1,5 @@
 package com.mouya.LiquidFrame.ui
 
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Description
@@ -12,11 +7,15 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+
+val DockHostHeight = 100.dp
+val DockContentClearance = 112.dp
 
 enum class LiquidPage {
     Home, Glass, Capsule, Log, About
@@ -57,11 +56,7 @@ fun GlassBottomBar(
             modifier = modifier,
         )
     } else {
-        NavigationBar(
-            modifier = modifier.windowInsetsPadding(
-                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
-            ),
-        ) {
+        NavigationBar(modifier = modifier) {
             dockTabs.forEachIndexed { index, tab ->
                 NavigationBarItem(
                     selected = selectedIndex == index,
