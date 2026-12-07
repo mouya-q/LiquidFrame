@@ -237,9 +237,19 @@ object CapsuleRenderer {
             (logoH * logoBmp.width.toFloat() / logoBmp.height.toFloat() * preset.aspectCompensation)
                 .coerceAtMost(capsuleW * 0.15f)
         } else 0f
-        val logoCenterX = LOGO_CENTER_X_FRACTION * capsuleW
+        val logoCenterX = capsuleW * when (LogoPosition.fromName(opts.logoPosition)) {
+            LogoPosition.FRONT -> 0.55f
+            LogoPosition.MIDDLE -> LOGO_CENTER_X_FRACTION
+            LogoPosition.BACK -> 0.72f
+        }
         val logoLeft = logoCenterX - logoW * 0.5f
-        val dividerX = DIVIDER_X_FRACTION * capsuleW
+        val logoRight = logoCenterX + logoW * 0.5f
+        val baseDividerX = DIVIDER_X_FRACTION * capsuleW
+        val dividerX = if (hasLogo && rightLines.isNotEmpty()) {
+            maxOf(baseDividerX, logoRight + colGap)
+        } else {
+            baseDividerX
+        }
 
         val leftAvailableW = if (hasLogo) {
             (logoLeft - colGap - padX).coerceAtLeast(1f)

@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.InputTransformation
@@ -61,6 +62,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton as MaterialTextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -102,6 +104,7 @@ import com.mouya.LiquidFrame.glass.CapsuleRenderer
 import com.mouya.LiquidFrame.glass.LiquidGlassOptics
 import com.mouya.LiquidFrame.glass.LogoPreset
 import com.mouya.LiquidFrame.glass.LogoPosition
+import com.mouya.LiquidFrame.glass.LogoBitmapFactory
 import com.mouya.LiquidFrame.glass.PanelRect
 import com.mouya.LiquidFrame.ui.AboutPage
 import com.mouya.LiquidFrame.ui.GlassBottomBar
@@ -116,7 +119,6 @@ import com.mouya.LiquidFrame.ui.LiquidSliderRow
 import com.mouya.LiquidFrame.ui.LiquidDropdownRow
 import com.mouya.LiquidFrame.ui.LiquidToggleRow
 import com.mouya.LiquidFrame.ui.LogFilterChip
-import com.mouya.LiquidFrame.ui.MaterialPresetTile
 import com.mouya.LiquidFrame.ui.SettingDivider
 import com.mouya.LiquidFrame.ui.SettingDropdownRow
 import com.mouya.LiquidFrame.ui.SettingRow
@@ -181,6 +183,10 @@ class ConfigActivity : ComponentActivity() {
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = !darkUi
             isAppearanceLightNavigationBars = !darkUi
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
         }
 
         previewSourcePhoto = loadAssetPreviewPhoto() ?: buildSamplePhoto(PREVIEW_W, PREVIEW_H)
@@ -308,29 +314,13 @@ class ConfigActivity : ComponentActivity() {
 
         var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
         var writeStatus by remember { mutableStateOf(ConfigStore.lastWriteStatus().let { if (it == "尚未写入") "配置状态待确认" else it }) }
-        val writeFailed = writeStatus.contains("失败") || writeStatus.contains("检查")
-        val writeCleared = writeStatus.startsWith("已清除")
-        val writeSaving = writeStatus == "等待同步"
-        val writePending = writeStatus == "配置状态待确认" || writeCleared || writeSaving
-        val writeStatusLabel = when {
-            writeFailed -> "需检查"
-            writeCleared -> "已清除"
-            writeSaving -> "同步中"
-            writePending -> "待确认"
-            else -> "已同步"
-        }
-        val writeStatusColor = when {
-            writeFailed -> LiquidColors.error
-            writePending -> LiquidColors.warning
-            else -> LiquidColors.success
-        }
         val initial = remember { ConfigStore.glassParams() }
         var savePresetDialog by remember { mutableStateOf(false) }
         var overwritePresetName by remember { mutableStateOf<String?>(null) }
         var resetDefaultsDialog by remember { mutableStateOf(false) }
         var clearConfigDialog by remember { mutableStateOf(false) }
         val presetNameState = rememberTextFieldState()
-        var presetLabel by remember { mutableStateOf("当前配置") }
+        var presetLabel by remember { mutableStateOf("Softglass") }
         var presetRevision by remember { mutableIntStateOf(0) }
         val customPresetNames = remember(presetRevision) { ConfigStore.presetNames() }
 
@@ -543,7 +533,26 @@ class ConfigActivity : ComponentActivity() {
         }
 
         Box(Modifier.fillMaxSize()) {
-            LiquidBackdropProvider(Modifier.fillMaxSize()) {
+            LiquidBackdropProvider(
+                Modifier.fillMaxSize(),
+                overlay = {
+                    Box(
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .height(DockHostHeight),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        GlassBottomBar(
+                            currentPage = if (currentPage == LiquidPage.Log) LiquidPage.About else currentPage,
+                            onPageSelected = { currentPage = it },
+                            modifier = Modifier.widthIn(max = 620.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, bottom = 5.dp),
+                        )
+                    }
+                },
+            ) {
                 // Miuix hosts dropdown popups in its Scaffold's popup host; without one
                 // the glass panels would be composed but never drawn.
                 MiuixScaffold(
@@ -697,158 +706,63 @@ class ConfigActivity : ComponentActivity() {
                                 .fillMaxWidth()
                                 .fillMaxHeight()
                                 .verticalScroll(homeScroll)
-                                .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 24.dp + DockContentClearance)),
+                                .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 30.dp, bottom = 16.dp + DockContentClearance)),
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
-                            WorkspaceHeader(
-                                title = "LiquidFrame",
-                                subtitle = "为相机水印打造的实时材质工作台",
-                                eyebrow = "CAMERA MODULE",
-                            )
+                            WorkspaceHeader(title = "LiquidFrame", subtitle = "相机水印效果")
 
-                            GlassCard {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("模块状态", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = textPrimary())
-                                        Text(
-                                            if (enabled) "功能开关已开启，下一次拍摄时应用" else "功能开关已关闭",
-                                            fontSize = 12.sp,
-                                            color = textSecondary(),
-                                        )
-                                    }
-                                    StatusPill(
-                                        text = if (enabled) "已启用" else "已停用",
-                                        color = if (enabled) LiquidColors.success else LiquidColors.warning,
-                                    )
-                                }
-                                SettingDivider(Modifier.padding(vertical = 8.dp))
-                                LiquidToggleRow(
-                                    label = "启用 LiquidFrame",
-                                    checked = enabled,
-                                    onToggle = { enabled = !enabled },
-                                    subtitle = "开关变更会在下一次拍摄时生效",
+                            val statusBackground = if (isDark()) {
+                                if (enabled) ComposeColor(0xFF173A27) else ComposeColor(0xFF242426)
+                            } else {
+                                if (enabled) ComposeColor(0xFFE3F4E8) else ComposeColor(0xFFF0F0F2)
+                            }
+                            val statusForeground = if (enabled) {
+                                if (isDark()) ComposeColor(0xFF8FE0AA) else ComposeColor(0xFF25834A)
+                            } else textSecondary()
+                            Box(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(statusBackground),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CameraAlt,
+                                    contentDescription = null,
+                                    tint = statusForeground.copy(alpha = 0.16f),
+                                    modifier = Modifier.align(Alignment.CenterEnd).offset(x = 18.dp).size(132.dp),
                                 )
-                                SettingDivider(Modifier.padding(vertical = 8.dp))
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().padding(20.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                        Text("Root 配置同步", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textPrimary())
+                                    Column(
+                                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Text(if (enabled) "已启用" else "已关闭", color = statusForeground, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("水印效果", color = textPrimary(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
                                         Text(
-                                            writeStatus,
-                                            fontSize = 11.sp,
-                                            color = writeStatusColor,
+                                            if (enabled) "下次拍摄时使用当前设置" else "开启后替换相机原有水印",
+                                            color = textSecondary(),
+                                            fontSize = 12.sp,
                                         )
                                     }
-                                    StatusPill(
-                                        text = writeStatusLabel,
-                                        color = writeStatusColor,
-                                    )
+                                    Switch(checked = enabled, onCheckedChange = { enabled = it })
                                 }
                             }
 
-                            SettingSection("工作区", collapsible = false) {
+                            GlassCard {
                                 SettingRow(
-                                    title = "材质与预设",
-                                    subtitle = "预览效果，调整折射、模糊、边缘光和空间细节",
-                                    leading = {
-                                        Box(
-                                            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(LiquidColors.blue.copy(alpha = 0.12f)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(Icons.Outlined.Tune, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
-                                        }
-                                    },
-                                    trailing = { Text("打开", color = LiquidColors.blue, fontSize = 12.sp, fontWeight = FontWeight.Medium) },
+                                    title = "材质",
+                                    subtitle = "折射、模糊和边缘光",
+                                    trailing = { Text("打开", color = LiquidColors.blue, fontSize = 13.sp) },
                                     onClick = { currentPage = LiquidPage.Glass },
                                 )
                                 SettingDivider()
                                 SettingRow(
-                                    title = "胶囊与水印",
-                                    subtitle = "管理拍摄信息、品牌标识、设备名称和排版",
-                                    leading = {
-                                        Box(
-                                            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(LiquidColors.success.copy(alpha = 0.12f)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(Icons.Outlined.CameraAlt, contentDescription = null, tint = LiquidColors.success, modifier = Modifier.size(20.dp))
-                                        }
-                                    },
-                                    trailing = { Text("打开", color = LiquidColors.blue, fontSize = 12.sp, fontWeight = FontWeight.Medium) },
+                                    title = "胶囊",
+                                    subtitle = "Logo、拍摄信息和排版",
+                                    trailing = { Text("打开", color = LiquidColors.blue, fontSize = 13.sp) },
                                     onClick = { currentPage = LiquidPage.Capsule },
-                                )
-                                SettingDivider()
-                                SettingRow(
-                                    title = "运行日志",
-                                    subtitle = "查看相机 Hook、渲染与配置写入记录",
-                                    leading = {
-                                        Box(
-                                            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(LiquidColors.warning.copy(alpha = 0.13f)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(Icons.Outlined.Description, contentDescription = null, tint = LiquidColors.warning, modifier = Modifier.size(20.dp))
-                                        }
-                                    },
-                                    trailing = { Text("打开", color = LiquidColors.blue, fontSize = 12.sp, fontWeight = FontWeight.Medium) },
-                                    onClick = { currentPage = LiquidPage.Log },
-                                )
-                            }
-
-                            SettingSection("常用操作", collapsible = false) {
-                                SettingRow(
-                                    title = "重启相机",
-                                    subtitle = "使模块开关和水印配置尽快应用",
-                                    leading = {
-                                        Box(
-                                            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(LiquidColors.blue.copy(alpha = 0.12f)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(Icons.Outlined.Refresh, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
-                                        }
-                                    },
-                                    trailing = { Text("执行", color = LiquidColors.blue, fontSize = 12.sp, fontWeight = FontWeight.Medium) },
-                                    onClick = {
-                                        val pm = context.packageManager
-                                        val restart = Intent("com.mouya.LiquidFrame.ACTION_RESTART_CAMERA")
-                                            .setPackage("com.android.camera")
-                                        try {
-                                            context.sendBroadcast(restart)
-                                        } catch (t: Exception) {
-                                            Log.w(TAG, "restart broadcast failed: " + t.javaClass.simpleName)
-                                        }
-                                        for (pkg in arrayOf("com.android.camera", "com.miui.camera")) {
-                                            try {
-                                                pm.getApplicationInfo(pkg, 0)
-                                                pm.javaClass
-                                                    .getMethod("forceStopPackage", String::class.java)
-                                                    .invoke(pm, pkg)
-                                            } catch (t: Exception) {
-                                                Log.w(TAG, "forceStopPackage " + pkg + " failed: " + t.javaClass.simpleName)
-                                            }
-                                        }
-                                        Toast.makeText(context, "已发送相机重启请求", Toast.LENGTH_SHORT).show()
-                                    },
-                                )
-                                SettingDivider()
-                                SettingRow(
-                                    title = "关于 LiquidFrame",
-                                    subtitle = "项目说明、版本信息与致谢",
-                                    leading = {
-                                        Box(
-                                            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(LiquidColors.blue.copy(alpha = 0.12f)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(Icons.Outlined.Info, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
-                                        }
-                                    },
-                                    trailing = { Text("打开", color = LiquidColors.blue, fontSize = 12.sp, fontWeight = FontWeight.Medium) },
-                                    onClick = { currentPage = LiquidPage.About },
                                 )
                             }
                         }
@@ -864,9 +778,8 @@ class ConfigActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(18.dp),
                             ) {
                                 WorkspaceHeader(
-                                    title = "材质工作台",
-                                    subtitle = "调整液态玻璃的折射、色散与空间层次",
-                                    eyebrow = "MATERIAL",
+                                    title = "材质",
+                                    subtitle = "预览水印效果，调整玻璃参数",
                                 )
 
                                 GlassCard {
@@ -915,80 +828,27 @@ class ConfigActivity : ComponentActivity() {
                                 }
 
                                 SettingSection("材质预设", collapsible = true, initiallyExpanded = true) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text("当前效果", fontSize = 13.sp, color = textSecondary())
-                                        StatusPill(
-                                            text = if (presetLabel == "自定义") "自定义调节" else presetLabel,
-                                            color = LiquidColors.blue,
-                                        )
-                                    }
-                                    Column(
-                                        modifier = Modifier.selectableGroup(),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            MaterialPresetTile(
-                                                title = "Softglass",
-                                                subtitle = "均衡、柔和的玻璃质感",
-                                                variant = 0,
-                                                selected = presetLabel == "Softglass",
-                                                modifier = Modifier.weight(1f),
-                                                onClick = { applyBuiltInPreset("Softglass") },
-                                            )
-                                            MaterialPresetTile(
-                                                title = "Edge Clear",
-                                                subtitle = "更清晰的边缘折射",
-                                                variant = 1,
-                                                selected = presetLabel == "Edge Clear",
-                                                modifier = Modifier.weight(1f),
-                                                onClick = { applyBuiltInPreset("Edge Clear") },
-                                            )
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            MaterialPresetTile(
-                                                title = "Edge Soft",
-                                                subtitle = "低干扰的柔和边缘",
-                                                variant = 2,
-                                                selected = presetLabel == "Edge Soft",
-                                                modifier = Modifier.weight(1f),
-                                                onClick = { applyBuiltInPreset("Edge Soft") },
-                                            )
-                                            MaterialPresetTile(
-                                                title = "Night Clear",
-                                                subtitle = "暗色画面的清透折射",
-                                                variant = 3,
-                                                selected = presetLabel == "Night Clear",
-                                                modifier = Modifier.weight(1f),
-                                                onClick = { applyBuiltInPreset("Night Clear") },
-                                            )
-                                        }
-                                    }
-                                    if (customPresetNames.isNotEmpty()) {
-                                        SettingDivider(Modifier.padding(vertical = 4.dp))
-                                        LiquidDropdownRow(
-                                            label = "自定义预设",
-                                            subtitle = "选择此前保存的材质配置",
-                                            options = listOf("选择预设") + customPresetNames,
-                                            selectedIndex = customPresetNames.indexOf(presetLabel).let { if (it < 0) 0 else it + 1 },
-                                            onSelected = { index ->
-                                                if (index > 0) {
-                                                    val name = customPresetNames[index - 1]
-                                                    ConfigStore.loadPreset(name)?.let {
-                                                        applyPresetValues(it)
-                                                        presetLabel = name
-                                                    }
+                                    val presetOptions = listOf("Softglass", "Edge Clear", "Edge Soft", "Night Clear") + customPresetNames
+                                    LiquidDropdownRow(
+                                        label = "当前材质",
+                                        subtitle = "选择内置样式或已保存的预设",
+                                        options = presetOptions,
+                                        selectedIndex = presetOptions.indexOf(presetLabel).coerceAtLeast(0),
+                                        onSelected = { index ->
+                                            val name = presetOptions[index]
+                                            when (name) {
+                                                "Softglass", "Edge Clear", "Edge Soft", "Night Clear" -> applyBuiltInPreset(name)
+                                                else -> ConfigStore.loadPreset(name)?.let {
+                                                    applyPresetValues(it)
+                                                    presetLabel = name
                                                 }
-                                            },
-                                        )
-                                    }
+                                            }
+                                        },
+                                    )
                                     SettingDivider()
                                     SettingRow(
-                                        title = "保存当前材质",
-                                        subtitle = "把当前参数保存为可重复使用的自定义预设",
+                                        title = "保存当前预设",
+                                        subtitle = "保存当前材质参数",
                                         trailing = { Text("保存", color = LiquidColors.blue, fontSize = 14.sp, fontWeight = FontWeight.Medium) },
                                         onClick = {
                                             presetNameState.edit { replace(0, length, "") }
@@ -998,11 +858,11 @@ class ConfigActivity : ComponentActivity() {
                                 }
 
                                 SettingSection("渲染策略", collapsible = true, initiallyExpanded = true) {
-                                    LiquidToggleRow("自适应明暗", adaptive, { adaptive = !adaptive; markMaterialEdited() }, "根据画面亮度调整玻璃存在感")
+                                    LiquidToggleRow("自适应明暗", adaptive, { adaptive = !adaptive; markMaterialEdited() }, "随画面亮度调整")
                                     SettingDivider()
-                                    LiquidToggleRow("保留原始内容", preserveContent, { preserveContent = !preserveContent; markMaterialEdited() }, "控制原始水印区域在材质处理中的保留方式")
+                                    LiquidToggleRow("保留原始内容", preserveContent, { preserveContent = !preserveContent; markMaterialEdited() }, "保留原水印细节")
                                     SettingDivider()
-                                    LiquidToggleRow("边缘色散", dispersion, { dispersion = !dispersion; markMaterialEdited() }, "只在边缘折射带产生轻微色彩分离")
+                                    LiquidToggleRow("边缘色散", dispersion, { dispersion = !dispersion; markMaterialEdited() }, "在边缘增加色彩分离")
                                 }
 
                                 SettingSection("折射", collapsible = true, initiallyExpanded = true) {
@@ -1048,10 +908,29 @@ class ConfigActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(18.dp),
                             ) {
                                 WorkspaceHeader(
-                                    title = "胶囊与水印",
-                                    subtitle = "管理拍摄信息、品牌标识与版式布局",
-                                    eyebrow = "CAPSULE",
+                                    title = "胶囊水印",
+                                    subtitle = "设置拍摄信息、Logo 和位置",
                                 )
+
+                                GlassCard {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .aspectRatio(PREVIEW_W.toFloat() / PREVIEW_H.toFloat())
+                                            .clip(RoundedCornerShape(16.dp)),
+                                    ) {
+                                        val bmp = previewBitmap
+                                        if (bmp != null) {
+                                            Image(
+                                                bitmap = bmp.asImageBitmap(),
+                                                contentDescription = "胶囊水印预览",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        } else {
+                                            Text("预览生成中", color = textSecondary(), modifier = Modifier.align(Alignment.Center))
+                                        }
+                                    }
+                                }
 
                                 GlassCard {
                                     Row(
@@ -1077,26 +956,26 @@ class ConfigActivity : ComponentActivity() {
                                         "日期与时间",
                                         capsuleShowDatetime,
                                         { capsuleShowDatetime = !capsuleShowDatetime },
-                                        "读取相机本次拍摄记录，不使用系统当前时间代替",
+                                        "使用照片的拍摄时间",
                                     )
                                     SettingDivider()
                                     LiquidToggleRow(
                                         "相机参数",
                                         capsuleShowExif,
                                         { capsuleShowExif = !capsuleShowExif },
-                                        "显示 35mm 等效焦距、光圈、快门和 ISO",
+                                        "显示焦距、光圈、快门和 ISO",
                                     )
                                     SettingDivider()
                                     LiquidToggleRow(
                                         "拍摄位置",
                                         capsuleShowGps,
                                         { capsuleShowGps = !capsuleShowGps },
-                                        "只读取本次拍摄记录中的 GPS Location",
+                                        "显示拍摄时记录的位置",
                                     )
                                 }
 
                                 SettingSection("品牌标识", collapsible = true, initiallyExpanded = true) {
-                                    LiquidToggleRow("显示 Logo", capsuleShowLogo, { capsuleShowLogo = !capsuleShowLogo }, "选择胶囊中的品牌标识")
+                                    LiquidToggleRow("显示 Logo", capsuleShowLogo, { capsuleShowLogo = !capsuleShowLogo }, "在胶囊中显示 Logo")
                                     AnimatedVisibility(visible = capsuleShowLogo) {
                                         Column {
                                             SettingDivider()
@@ -1104,19 +983,22 @@ class ConfigActivity : ComponentActivity() {
                                                 title = "品牌图形",
                                                 subtitle = "选择胶囊中显示的标识",
                                                 selected = LogoPreset.fromName(capsuleLogoPreset).displayName,
-                                                options = LogoPreset.entries.filter {
-                                                    it == LogoPreset.Apple || it == LogoPreset.Leica ||
-                                                        it == LogoPreset.LeicaWhite || it == LogoPreset.None
-                                                }.map { it.name to it.displayName },
+                                                options = LogoPreset.entries.map { it.name to it.displayName },
                                                 onSelected = { capsuleLogoPreset = it },
                                             )
                                             SettingDivider()
                                             SettingDropdownRow(
                                                 title = "标识位置",
-                                                subtitle = "设置 Logo 在胶囊中的相对位置",
+                                                subtitle = "调整 Logo 在胶囊中的位置",
                                                 selected = LogoPosition.fromName(capsuleLogoPosition).displayName,
                                                 options = LogoPosition.entries.map { it.name to it.displayName },
                                                 onSelected = { capsuleLogoPosition = it },
+                                            )
+                                            Text(
+                                                "当前：${LogoPreset.fromName(capsuleLogoPreset).displayName} · ${LogoPosition.fromName(capsuleLogoPosition).displayName}",
+                                                color = textSecondary(),
+                                                fontSize = 12.sp,
+                                                modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 10.dp),
                                             )
                                         }
                                     }
@@ -1127,7 +1009,7 @@ class ConfigActivity : ComponentActivity() {
                                         "自定义设备名称",
                                         capsuleModelEnabled,
                                         { capsuleModelEnabled = !capsuleModelEnabled },
-                                        "使用自定义文字替代系统机型名",
+                                        "替换默认机型名称",
                                     )
                                     AnimatedVisibility(
                                         visible = capsuleModelEnabled,
@@ -1156,7 +1038,7 @@ class ConfigActivity : ComponentActivity() {
                                     SettingDivider()
                                     SettingDropdownRow(
                                         title = "胶囊位置",
-                                        subtitle = "沿照片底边选择对齐方式",
+                                        subtitle = "选择水印在照片底部的位置",
                                         selected = when (capsulePos) {
                                             "center" -> "居中"
                                             "right" -> "靠右"
@@ -1435,28 +1317,13 @@ class ConfigActivity : ComponentActivity() {
                         }
 
                         LiquidPage.About -> AboutPage(
-                             versionName = BuildConfig.VERSION_NAME,
-                             versionCode = BuildConfig.VERSION_CODE,
-                             modifier = Modifier.fillMaxSize(),
-                         )
+                            versionName = BuildConfig.VERSION_NAME,
+                            versionCode = BuildConfig.VERSION_CODE,
+                            onOpenLogs = { currentPage = LiquidPage.Log },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                      }
                         }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(DockHostHeight),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        GlassBottomBar(
-                            currentPage = currentPage,
-                            onPageSelected = { currentPage = it },
-                            modifier = Modifier
-                                .widthIn(max = 620.dp)
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 8.dp),
-                        )
                     }
                 }
                 }
@@ -1592,10 +1459,12 @@ class ConfigActivity : ComponentActivity() {
 
     private fun loadPreviewLogo(name: String): Bitmap? {
         return try {
-            when (LogoPreset.fromName(name)) {
-                LogoPreset.None -> null
+            val preset = LogoPreset.fromName(name)
+            val source = when (preset) {
+                LogoPreset.None -> return null
                 LogoPreset.Apple -> {
-                    val drawable = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.logo_apple) ?: return null
+                    val drawable = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.logo_apple)
+                        ?: return LogoBitmapFactory.wordmark("Apple")
                     val w = drawable.intrinsicWidth.coerceAtLeast(64)
                     val h = drawable.intrinsicHeight.coerceAtLeast(64)
                     Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { bmp ->
@@ -1606,8 +1475,13 @@ class ConfigActivity : ComponentActivity() {
                 }
                 LogoPreset.Leica -> assets.open("leica_logo.png").use { BitmapFactory.decodeStream(it) }
                 LogoPreset.LeicaWhite -> assets.open("leica_wordmark_white.png").use { BitmapFactory.decodeStream(it) }
-                else -> null
-            }
+                LogoPreset.Xiaomi -> LogoBitmapFactory.wordmark("xiaomi")
+                LogoPreset.Hasselblad -> LogoBitmapFactory.wordmark("HASSELBLAD")
+                LogoPreset.Zeiss -> LogoBitmapFactory.wordmark("ZEISS")
+            } ?: return null
+            val normalized = LogoBitmapFactory.whiteSilhouette(source)
+            if (normalized !== source) source.recycle()
+            normalized
         } catch (_: Throwable) { null }
     }
 

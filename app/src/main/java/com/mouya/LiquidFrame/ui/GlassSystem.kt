@@ -62,6 +62,7 @@ val LocalMiuixBackdrop = staticCompositionLocalOf<MiuixBackdrop?> { null }
 @Composable
 fun LiquidBackdropProvider(
     modifier: Modifier = Modifier,
+    overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
@@ -69,22 +70,19 @@ fun LiquidBackdropProvider(
     val miuixBackdrop = rememberMiuixLayerBackdrop()
     val surface = if (dark) Color(0xFF0B0B0D) else Color(0xFFFFFFFF)
     Box(modifier.fillMaxSize()) {
-        // The app canvas stays a solid theme surface. The imported photo belongs
-        // to the material preview card, never to the window backdrop.
-        Canvas(
-            Modifier
-                .layerBackdrop(backdrop)
-                .miuixLayerBackdrop(miuixBackdrop)
-                .fillMaxSize(),
+        Box(
+            Modifier.fillMaxSize().layerBackdrop(backdrop).miuixLayerBackdrop(miuixBackdrop),
         ) {
-            drawRect(surface)
+            Canvas(Modifier.fillMaxSize()) { drawRect(surface) }
+            CompositionLocalProvider(
+                LocalLiquidBackdrop provides backdrop,
+                LocalMiuixBackdrop provides miuixBackdrop,
+            ) { content() }
         }
         CompositionLocalProvider(
             LocalLiquidBackdrop provides backdrop,
             LocalMiuixBackdrop provides miuixBackdrop,
-        ) {
-            content()
-        }
+        ) { overlay() }
     }
 }
 

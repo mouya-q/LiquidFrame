@@ -72,6 +72,7 @@ private const val ANIMATION_FRAME_NANOS = 1_000_000_000L / 60L
 fun AboutPage(
     versionName: String,
     versionCode: Int,
+    onOpenLogs: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -159,12 +160,21 @@ fun AboutPage(
                 SettingSection("关于", surfaceAlpha = cardAlpha, softBlur = true) {
                     SettingRow(
                         title = "模块说明",
-                        subtitle = "LiquidFrame 是一个 LSPosed 模块，为小米相机水印渲染液态玻璃材质",
+                        subtitle = "LiquidFrame 为小米相机水印添加液态玻璃效果",
                     )
                     SettingDivider()
                     SettingRow(
                         title = "技术栈",
-                        subtitle = "Xposed API 82 · backdrop RuntimeShader · Compose · pure-Kotlin pixel renderer",
+                        subtitle = "Xposed · Compose · RuntimeShader",
+                    )
+                }
+
+                SettingSection("日志", surfaceAlpha = cardAlpha, softBlur = true) {
+                    SettingRow(
+                        title = "运行日志",
+                        subtitle = "查看相机 Hook 和渲染记录",
+                        trailing = { Text("打开", color = LiquidColors.blue, fontSize = 13.sp) },
+                        onClick = onOpenLogs,
                     )
                 }
             }
