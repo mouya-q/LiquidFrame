@@ -263,20 +263,22 @@ fun LogFilterChip(
 fun WorkspaceHeader(
     title: String,
     subtitle: String,
-    eyebrow: String,
+    eyebrow: String = "",
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            eyebrow.uppercase(Locale.ROOT),
-            fontSize = 9.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.35.sp,
-            color = textSecondary(),
-        )
+        if (eyebrow.isNotBlank()) {
+            Text(
+                eyebrow.uppercase(Locale.ROOT),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.35.sp,
+                color = textSecondary(),
+            )
+        }
         Text(
             title,
             fontSize = 29.sp,
