@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mouya.LiquidFrame.ui.DockContentClearance
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -120,7 +121,7 @@ fun AboutPage(
                     .fillMaxHeight()
                     .align(Alignment.TopCenter)
                     .verticalScroll(scrollState)
-                    .padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+                    .padding(start = 18.dp, end = 18.dp, bottom = 24.dp + DockContentClearance),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Spacer(Modifier.height(heroHeight + 16.dp))
