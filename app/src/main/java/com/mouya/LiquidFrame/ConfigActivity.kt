@@ -44,8 +44,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -634,7 +632,6 @@ class ConfigActivity : ComponentActivity() {
                 // the glass panels would be composed but never drawn.
                 MiuixScaffold(
                     containerColor = ComposeColor.Transparent,
-                    contentWindowInsets = WindowInsets.statusBars,
                 ) { paddingValues ->
                 Box(
                     Modifier
