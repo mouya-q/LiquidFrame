@@ -203,6 +203,7 @@ fun AboutPage(
                     )
                 }
 
+            }
 
             AboutHero(
                 dark = dark,
