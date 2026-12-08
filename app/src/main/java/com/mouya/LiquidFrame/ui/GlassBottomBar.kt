@@ -1,7 +1,7 @@
 package com.mouya.LiquidFrame.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Tune
@@ -13,6 +13,9 @@ import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassTabRow
+import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 
 val DockHostHeight = 72.dp
 val DockContentClearance = 86.dp
@@ -25,8 +28,8 @@ private data class DockTab(val page: LiquidPage, val icon: ImageVector, val labe
 
 private val dockTabs = listOf(
     DockTab(LiquidPage.Home, Icons.Outlined.Home, "概览"),
-    DockTab(LiquidPage.Glass, Icons.Outlined.Tune, "材质"),
-    DockTab(LiquidPage.Capsule, Icons.Outlined.CameraAlt, "胶囊"),
+    DockTab(LiquidPage.Glass, Icons.Outlined.Tune, "设置"),
+    DockTab(LiquidPage.Log, Icons.Outlined.Description, "日志"),
     DockTab(LiquidPage.About, Icons.Outlined.Info, "关于"),
 )
 private val glassDockItems = dockTabs.map { tab ->
@@ -44,7 +47,8 @@ fun GlassBottomBar(
     onPageSelected: (LiquidPage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selectedIndex = dockTabs.indexOfFirst { it.page == currentPage }.coerceAtLeast(0)
+    val dockPage = if (currentPage == LiquidPage.Capsule) LiquidPage.Glass else currentPage
+    val selectedIndex = dockTabs.indexOfFirst { it.page == dockPage }.coerceAtLeast(0)
     val backdrop = miuixGlassBackdrop()
 
     if (backdrop != null) {
@@ -68,5 +72,33 @@ fun GlassBottomBar(
                 )
             }
         }
+    }
+}
+
+@Composable
+fun GlassSettingsTabRow(
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val backdrop = miuixGlassBackdrop()
+    if (backdrop != null) {
+        GlassSegmentedTabRow(
+            tabs = listOf("材质", "胶囊"),
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            backdrop = backdrop,
+            modifier = modifier,
+        )
+    } else {
+        GlassTabRow(
+            tabs = listOf("材质", "胶囊"),
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            backdrop = null,
+            modifier = modifier,
+            height = GlassTabRowDefaults.NeutralHeight,
+            colors = GlassTabRowDefaults.neutralColors(),
+        )
     }
 }

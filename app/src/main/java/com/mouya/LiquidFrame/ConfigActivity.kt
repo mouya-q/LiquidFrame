@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -57,7 +59,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
@@ -113,6 +115,7 @@ import com.mouya.LiquidFrame.glass.LogoBitmapFactory
 import com.mouya.LiquidFrame.glass.PanelRect
 import com.mouya.LiquidFrame.ui.AboutPage
 import com.mouya.LiquidFrame.ui.GlassBottomBar
+import com.mouya.LiquidFrame.ui.GlassSettingsTabRow
 import com.mouya.LiquidFrame.ui.DockContentClearance
 import com.mouya.LiquidFrame.ui.DockHostHeight
 import com.mouya.LiquidFrame.ui.GlassCard
@@ -203,6 +206,7 @@ class ConfigActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
         val darkUi = (resources.configuration.uiMode and
             android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -334,13 +338,17 @@ class ConfigActivity : ComponentActivity() {
         val context = LocalContext.current
         val cameraVersion = remember { installedPackageVersion("com.android.camera") }
         val xposedVersion = remember { xposedManagerVersion() }
-        val systemVersion = remember {
-            Build.DISPLAY.takeIf { it.isNotBlank() } ?: "Android ${Build.VERSION.RELEASE}"
+        var systemVersion by remember {
+            mutableStateOf(Build.VERSION.INCREMENTAL.orEmpty().ifBlank { "读取中…" })
         }
-        val deviceModel = remember {
-            listOf(Build.MANUFACTURER, Build.MODEL).filter { it.isNotBlank() }.distinct().joinToString(" ")
-        }
+        var deviceModel by remember { mutableStateOf(Build.MODEL.orEmpty()) }
         val appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+
+        LaunchedEffect(Unit) {
+            val details = withContext(Dispatchers.IO) { DeviceInfoProvider.load() }
+            systemVersion = details.systemVersion
+            deviceModel = details.deviceModel
+        }
         val homeScroll = rememberScrollState()
         val glassScroll = rememberScrollState()
         val capsuleScroll = rememberScrollState()
@@ -624,6 +632,7 @@ class ConfigActivity : ComponentActivity() {
                 // the glass panels would be composed but never drawn.
                 MiuixScaffold(
                     containerColor = ComposeColor.Transparent,
+                    contentWindowInsets = WindowInsets.statusBars,
                 ) { paddingValues ->
                 Box(
                     Modifier
@@ -788,10 +797,10 @@ class ConfigActivity : ComponentActivity() {
                                     fontWeight = FontWeight.Normal,
                                     letterSpacing = (-0.9).sp,
                                 )
-                                IconButton(onClick = ::refreshDashboard) {
+                                IconButton(onClick = ::restartCamera) {
                                     Icon(
-                                        Icons.Outlined.Refresh,
-                                        contentDescription = "重新读取配置",
+                                        Icons.Outlined.CameraAlt,
+                                        contentDescription = "重启相机",
                                         tint = textPrimary(),
                                         modifier = Modifier.size(26.dp),
                                     )
@@ -869,6 +878,7 @@ class ConfigActivity : ComponentActivity() {
 
                             GlassCard {
                                 HomeInfoRow("系统版本", systemVersion)
+                                HomeInfoRow("Android 版本", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                                 HomeInfoRow("应用版本", appVersion)
                                 HomeInfoRow("LSPosed 管理器", xposedVersion)
                                 HomeInfoRow("相机版本", cameraVersion)
@@ -881,7 +891,7 @@ class ConfigActivity : ComponentActivity() {
                                     subtitle = "LiquidFrame 是一个开源项目",
                                     trailing = {
                                         Icon(
-                                            Icons.AutoMirrored.Outlined.OpenInNew,
+                                            Icons.Outlined.ChevronRight,
                                             contentDescription = null,
                                             tint = textSecondary(),
                                             modifier = Modifier.size(24.dp),
@@ -901,7 +911,7 @@ class ConfigActivity : ComponentActivity() {
                                     subtitle = "查看设置方法和相机适配说明",
                                     trailing = {
                                         Icon(
-                                            Icons.AutoMirrored.Outlined.OpenInNew,
+                                            Icons.Outlined.ChevronRight,
                                             contentDescription = null,
                                             tint = textSecondary(),
                                             modifier = Modifier.size(24.dp),
@@ -921,7 +931,7 @@ class ConfigActivity : ComponentActivity() {
                                     subtitle = "提交问题或相机兼容性报告",
                                     trailing = {
                                         Icon(
-                                            Icons.AutoMirrored.Outlined.OpenInNew,
+                                            Icons.Outlined.ChevronRight,
                                             contentDescription = null,
                                             tint = textSecondary(),
                                             modifier = Modifier.size(24.dp),
@@ -951,6 +961,10 @@ class ConfigActivity : ComponentActivity() {
                                 WorkspaceHeader(
                                     title = "材质",
                                     subtitle = "预览水印效果，调整玻璃参数",
+                                )
+                                GlassSettingsTabRow(
+                                    selectedIndex = 0,
+                                    onSelect = { currentPage = if (it == 0) LiquidPage.Glass else LiquidPage.Capsule },
                                 )
 
                                 GlassCard {
@@ -1081,6 +1095,10 @@ class ConfigActivity : ComponentActivity() {
                                 WorkspaceHeader(
                                     title = "胶囊水印",
                                     subtitle = "设置拍摄信息、Logo 和位置",
+                                )
+                                GlassSettingsTabRow(
+                                    selectedIndex = 1,
+                                    onSelect = { currentPage = if (it == 0) LiquidPage.Glass else LiquidPage.Capsule },
                                 )
 
                                 GlassCard {

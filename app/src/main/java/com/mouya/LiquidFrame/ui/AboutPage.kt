@@ -3,14 +3,24 @@ package com.mouya.LiquidFrame.ui
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Paint as NativePaint
+import android.graphics.BitmapFactory
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
@@ -22,7 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,16 +42,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -50,9 +64,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -68,6 +85,40 @@ private const val WORDMARK_FADE_DISTANCE_FRACTION = 0.35f
 private const val WORDMARK_FADE_SHRINK = 0.1f
 private const val ANIMATION_FRAME_NANOS = 1_000_000_000L / 60L
 
+private const val DEVELOPER_AVATAR_URL = "https://avatars.githubusercontent.com/u/273765768?v=4"
+private const val AVATAR_CACHE_AGE_MS = 7L * 24L * 60L * 60L * 1000L
+
+private fun loadDeveloperAvatar(cacheDir: File): ImageBitmap? = runCatching {
+    val target = File(cacheDir, "github-mouya-q-avatar")
+    val expired = !target.exists() || target.length() == 0L ||
+        System.currentTimeMillis() - target.lastModified() > AVATAR_CACHE_AGE_MS
+
+    if (expired) {
+        val temporary = File(cacheDir, "github-mouya-q-avatar.tmp")
+        val connection = URL(DEVELOPER_AVATAR_URL).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 5_000
+            connection.readTimeout = 5_000
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("User-Agent", "LiquidFrame")
+            if (connection.responseCode in 200..299) {
+                connection.inputStream.use { input ->
+                    temporary.outputStream().use { output -> input.copyTo(output) }
+                }
+                if (temporary.length() > 0L) {
+                    if (!temporary.renameTo(target)) temporary.copyTo(target, overwrite = true)
+                    target.setLastModified(System.currentTimeMillis())
+                }
+            }
+        } finally {
+            connection.disconnect()
+            temporary.delete()
+        }
+    }
+
+    BitmapFactory.decodeFile(target.absolutePath)?.asImageBitmap()
+}.getOrNull()
+
 @Composable
 fun AboutPage(
     versionName: String,
@@ -77,6 +128,12 @@ fun AboutPage(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    var developerAvatar by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(context) {
+        developerAvatar = withContext(Dispatchers.IO) {
+            loadDeveloperAvatar(context.cacheDir)
+        }
+    }
     val configuration = LocalConfiguration.current
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
@@ -128,21 +185,50 @@ fun AboutPage(
                 Spacer(Modifier.height(heroHeight + 16.dp))
 
                 SettingSection("开发者", surfaceAlpha = cardAlpha, softBlur = true) {
-                    SettingRow(
-                        title = "mouya",
-                        subtitle = "酷安 @muraya",
-                        trailing = {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.OpenInNew,
-                                contentDescription = null,
-                                tint = LiquidColors.blue,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        },
-                        onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.coolapk.com/u/43580052")))
-                        },
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mouya-q")))
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(if (dark) Color(0xFF34343A) else Color(0xFFE8E8ED))
+                                .border(2.dp, Color.White.copy(alpha = 0.68f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val avatar = developerAvatar
+                            if (avatar != null) {
+                                Image(
+                                    bitmap = avatar,
+                                    contentDescription = "mouya-q GitHub 头像",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                )
+                            } else {
+                                Text("m", fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = textSecondary())
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text("mouya-q", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = textPrimary())
+                            Text("GitHub · @mouya-q", fontSize = 14.sp, color = textSecondary())
+                        }
+                        Icon(
+                            Icons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            tint = textSecondary(),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
 
                 SettingSection("项目", surfaceAlpha = cardAlpha, softBlur = true) {
@@ -150,7 +236,7 @@ fun AboutPage(
                         title = "GitHub 仓库",
                         subtitle = "https://github.com/mouya-q/LiquidFrame",
                         trailing = {
-                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
                         },
                         onClick = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mouya-q/LiquidFrame")))
@@ -174,7 +260,7 @@ fun AboutPage(
                     SettingRow(
                         title = "重启相机",
                         subtitle = "应用最新的水印设置",
-                        trailing = { Text("执行", color = LiquidColors.blue, fontSize = 13.sp) },
+                        trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = textSecondary(), modifier = Modifier.size(20.dp)) },
                         onClick = onRestartCamera,
                     )
                 }
@@ -183,7 +269,7 @@ fun AboutPage(
                     SettingRow(
                         title = "运行日志",
                         subtitle = "查看相机 Hook 和渲染记录",
-                        trailing = { Text("打开", color = LiquidColors.blue, fontSize = 13.sp) },
+                        trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = textSecondary(), modifier = Modifier.size(20.dp)) },
                         onClick = onOpenLogs,
                     )
                 }
