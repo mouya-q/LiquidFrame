@@ -8,6 +8,9 @@ on:
       - 'ui/**'
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,6 +28,41 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null 2>&1 || true
+
+      - name: Bundle developer avatar
+        shell: bash
+        run: |
+          set -euo pipefail
+          resource_dir="app/src/main/res/drawable-nodpi"
+          mkdir -p "$resource_dir"
+          avatar_tmp="$(mktemp)"
+          trap 'rm -f "$avatar_tmp"' EXIT
+          curl --fail --location --silent --show-error --retry 3 --connect-timeout 10 --max-time 30 \
+            -H "User-Agent: LiquidFrame" \
+            "https://avatars.githubusercontent.com/u/273765768?v=4" \
+            --output "$avatar_tmp"
+
+          mime_type="$(file --brief --mime-type "$avatar_tmp")"
+          case "$mime_type" in
+            image/jpeg) extension="jpg" ;;
+            image/png) extension="png" ;;
+            image/webp) extension="webp" ;;
+            *) echo "Unsupported GitHub avatar image: $mime_type"; exit 1 ;;
+          esac
+
+          avatar_path="$resource_dir/developer_avatar.$extension"
+          find "$resource_dir" -maxdepth 1 -type f -name 'developer_avatar.*' ! -name "developer_avatar.$extension" -delete
+          install -m 0644 "$avatar_tmp" "$avatar_path"
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_ACTOR" != "github-actions[bot]" ]]; then
+            git add "$resource_dir"
+            if ! git diff --cached --quiet; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git commit -m "chore: bundle developer GitHub avatar"
+              git push origin "$GITHUB_REF_NAME"
+            fi
+          fi
 
       - name: Build release APK
         run: |

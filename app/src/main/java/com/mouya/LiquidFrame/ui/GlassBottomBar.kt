@@ -1,7 +1,6 @@
 package com.mouya.LiquidFrame.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Tune
@@ -14,6 +13,7 @@ import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 
@@ -21,15 +21,14 @@ val DockHostHeight = 72.dp
 val DockContentClearance = 86.dp
 
 enum class LiquidPage {
-    Home, Glass, Capsule, Log, About
+    Home, Settings, About
 }
 
 private data class DockTab(val page: LiquidPage, val icon: ImageVector, val label: String)
 
 private val dockTabs = listOf(
-    DockTab(LiquidPage.Home, Icons.Outlined.Home, "概览"),
-    DockTab(LiquidPage.Glass, Icons.Outlined.Tune, "设置"),
-    DockTab(LiquidPage.Log, Icons.Outlined.Description, "日志"),
+    DockTab(LiquidPage.Home, Icons.Outlined.Home, "首页"),
+    DockTab(LiquidPage.Settings, Icons.Outlined.Tune, "设置"),
     DockTab(LiquidPage.About, Icons.Outlined.Info, "关于"),
 )
 private val glassDockItems = dockTabs.map { tab ->
@@ -47,8 +46,7 @@ fun GlassBottomBar(
     onPageSelected: (LiquidPage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dockPage = if (currentPage == LiquidPage.Capsule) LiquidPage.Glass else currentPage
-    val selectedIndex = dockTabs.indexOfFirst { it.page == dockPage }.coerceAtLeast(0)
+    val selectedIndex = dockTabs.indexOfFirst { it.page == currentPage }.coerceAtLeast(0)
     val backdrop = miuixGlassBackdrop()
 
     if (backdrop != null) {
@@ -101,4 +99,25 @@ fun GlassSettingsTabRow(
             colors = GlassTabRowDefaults.neutralColors(),
         )
     }
+}
+
+
+@Composable
+fun GlassSettingCategoryTabRow(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    GlassScrollableTabRow(
+        tabs = tabs,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        backdrop = miuixGlassBackdrop(),
+        modifier = modifier,
+        height = 38.dp,
+        tabGap = 8.dp,
+        minTabWidth = 76.dp,
+        colors = GlassTabRowDefaults.neutralColors(),
+    )
 }

@@ -3,10 +3,6 @@ package com.mouya.LiquidFrame.ui
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Paint as NativePaint
-import android.graphics.BitmapFactory
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.compose.animation.core.Animatable
@@ -54,8 +50,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -68,8 +62,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.painterResource
+import com.mouya.LiquidFrame.R
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -78,62 +72,20 @@ import kotlinx.coroutines.isActive
 import kotlin.math.floor
 import kotlin.math.abs
 
-private const val HERO_HEIGHT_FRACTION = 0.60f
-private val BACKGROUND_FADE_DISTANCE = 389.dp
-private const val WORDMARK_FADE_START_FRACTION = 0.25f
-private const val WORDMARK_FADE_DISTANCE_FRACTION = 0.35f
+private const val HERO_HEIGHT_FRACTION = 0.40f
+private val BACKGROUND_FADE_DISTANCE = 280.dp
+private const val WORDMARK_FADE_START_FRACTION = 0.20f
+private const val WORDMARK_FADE_DISTANCE_FRACTION = 0.42f
 private const val WORDMARK_FADE_SHRINK = 0.1f
 private const val ANIMATION_FRAME_NANOS = 1_000_000_000L / 60L
-
-private const val DEVELOPER_AVATAR_URL = "https://avatars.githubusercontent.com/u/273765768?v=4"
-private const val AVATAR_CACHE_AGE_MS = 7L * 24L * 60L * 60L * 1000L
-
-private fun loadDeveloperAvatar(cacheDir: File): ImageBitmap? = runCatching {
-    val target = File(cacheDir, "github-mouya-q-avatar")
-    val expired = !target.exists() || target.length() == 0L ||
-        System.currentTimeMillis() - target.lastModified() > AVATAR_CACHE_AGE_MS
-
-    if (expired) {
-        val temporary = File(cacheDir, "github-mouya-q-avatar.tmp")
-        val connection = URL(DEVELOPER_AVATAR_URL).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 5_000
-            connection.readTimeout = 5_000
-            connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", "LiquidFrame")
-            if (connection.responseCode in 200..299) {
-                connection.inputStream.use { input ->
-                    temporary.outputStream().use { output -> input.copyTo(output) }
-                }
-                if (temporary.length() > 0L) {
-                    if (!temporary.renameTo(target)) temporary.copyTo(target, overwrite = true)
-                    target.setLastModified(System.currentTimeMillis())
-                }
-            }
-        } finally {
-            connection.disconnect()
-            temporary.delete()
-        }
-    }
-
-    BitmapFactory.decodeFile(target.absolutePath)?.asImageBitmap()
-}.getOrNull()
 
 @Composable
 fun AboutPage(
     versionName: String,
     versionCode: Int,
-    onOpenLogs: () -> Unit,
-    onRestartCamera: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var developerAvatar by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(context) {
-        developerAvatar = withContext(Dispatchers.IO) {
-            loadDeveloperAvatar(context.cacheDir)
-        }
-    }
     val configuration = LocalConfiguration.current
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
@@ -154,8 +106,8 @@ fun AboutPage(
     val wordmarkScale = 1f - wordmarkProgress * WORDMARK_FADE_SHRINK
     val cardProgress = ((scrollOffset - heroHeightPx * 0.58f) / with(density) { 360.dp.toPx() })
         .coerceIn(0f, 1f)
-    val cardAlpha = (if (dark) 0.48f else 0.38f) +
-        ((if (dark) 0.88f else 0.84f) - (if (dark) 0.48f else 0.38f)) * cardProgress
+    val cardAlpha = (if (dark) 0.70f else 0.66f) +
+        ((if (dark) 0.92f else 0.90f) - (if (dark) 0.70f else 0.66f)) * cardProgress
 
     val preset = remember(isPad, dark) { miuixOs3Preset(isPad, dark) }
     val colorStage = rememberMiuixColorStage(preset)
@@ -182,7 +134,7 @@ fun AboutPage(
                     .padding(start = 18.dp, end = 18.dp, bottom = 24.dp + DockContentClearance),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Spacer(Modifier.height(heroHeight + 16.dp))
+                Spacer(Modifier.height(heroHeight + 8.dp))
 
                 SettingSection("开发者", surfaceAlpha = cardAlpha, softBlur = true) {
                     Row(
@@ -203,17 +155,12 @@ fun AboutPage(
                                 .border(2.dp, Color.White.copy(alpha = 0.68f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            val avatar = developerAvatar
-                            if (avatar != null) {
-                                Image(
-                                    bitmap = avatar,
-                                    contentDescription = "mouya-q GitHub 头像",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                )
-                            } else {
-                                Text("m", fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = textSecondary())
-                            }
+                            Image(
+                                painter = painterResource(R.drawable.developer_avatar),
+                                contentDescription = "mouya-q GitHub 头像",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            )
                         }
                         Column(
                             modifier = Modifier.weight(1f),
@@ -256,24 +203,6 @@ fun AboutPage(
                     )
                 }
 
-                SettingSection("常用操作", surfaceAlpha = cardAlpha, softBlur = true) {
-                    SettingRow(
-                        title = "重启相机",
-                        subtitle = "应用最新的水印设置",
-                        trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = textSecondary(), modifier = Modifier.size(20.dp)) },
-                        onClick = onRestartCamera,
-                    )
-                }
-
-                SettingSection("日志", surfaceAlpha = cardAlpha, softBlur = true) {
-                    SettingRow(
-                        title = "运行日志",
-                        subtitle = "查看相机 Hook 和渲染记录",
-                        trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = textSecondary(), modifier = Modifier.size(20.dp)) },
-                        onClick = onOpenLogs,
-                    )
-                }
-            }
 
             AboutHero(
                 dark = dark,
