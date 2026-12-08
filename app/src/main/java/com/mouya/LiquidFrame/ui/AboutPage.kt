@@ -8,11 +8,19 @@ import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,7 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,12 +38,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -48,9 +58,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import com.mouya.LiquidFrame.R
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -59,10 +72,10 @@ import kotlinx.coroutines.isActive
 import kotlin.math.floor
 import kotlin.math.abs
 
-private const val HERO_HEIGHT_FRACTION = 0.60f
-private val BACKGROUND_FADE_DISTANCE = 389.dp
-private const val WORDMARK_FADE_START_FRACTION = 0.25f
-private const val WORDMARK_FADE_DISTANCE_FRACTION = 0.35f
+private const val HERO_HEIGHT_FRACTION = 0.40f
+private val BACKGROUND_FADE_DISTANCE = 280.dp
+private const val WORDMARK_FADE_START_FRACTION = 0.20f
+private const val WORDMARK_FADE_DISTANCE_FRACTION = 0.42f
 private const val WORDMARK_FADE_SHRINK = 0.1f
 private const val ANIMATION_FRAME_NANOS = 1_000_000_000L / 60L
 
@@ -93,12 +106,12 @@ fun AboutPage(
     val wordmarkScale = 1f - wordmarkProgress * WORDMARK_FADE_SHRINK
     val cardProgress = ((scrollOffset - heroHeightPx * 0.58f) / with(density) { 360.dp.toPx() })
         .coerceIn(0f, 1f)
-    val cardAlpha = (if (dark) 0.48f else 0.38f) +
-        ((if (dark) 0.88f else 0.84f) - (if (dark) 0.48f else 0.38f)) * cardProgress
+    val cardAlpha = (if (dark) 0.70f else 0.66f) +
+        ((if (dark) 0.92f else 0.90f) - (if (dark) 0.70f else 0.66f)) * cardProgress
 
     val preset = remember(isPad, dark) { miuixOs3Preset(isPad, dark) }
     val colorStage = rememberMiuixColorStage(preset)
-    val animationClock = rememberAboutAnimationClock(playing = backgroundAlpha > 0f)
+    val animationClock = rememberAboutAnimationClock(playing = backgroundAlpha > 0f && Build.VERSION.SDK_INT >= 33)
     val pageBackdrop = rememberLayerBackdrop()
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -113,29 +126,56 @@ fun AboutPage(
         CompositionLocalProvider(LocalLiquidBackdrop provides pageBackdrop) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .align(Alignment.TopCenter)
                     .verticalScroll(scrollState)
-                    .padding(start = 18.dp, end = 18.dp, bottom = 132.dp),
+                    .padding(start = 18.dp, end = 18.dp, bottom = 24.dp + DockContentClearance),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Spacer(Modifier.height(heroHeight + 16.dp))
+                Spacer(Modifier.height(heroHeight + 8.dp))
 
                 SettingSection("开发者", surfaceAlpha = cardAlpha, softBlur = true) {
-                    SettingRow(
-                        title = "mouya",
-                        subtitle = "酷安 @muraya",
-                        trailing = {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.OpenInNew,
-                                contentDescription = null,
-                                tint = LiquidColors.blue,
-                                modifier = Modifier.size(20.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mouya-q")))
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(if (dark) Color(0xFF34343A) else Color(0xFFE8E8ED))
+                                .border(2.dp, Color.White.copy(alpha = 0.68f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.developer_avatar),
+                                contentDescription = "mouya-q GitHub 头像",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
                             )
-                        },
-                        onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.coolapk.com/u/43580052")))
-                        },
-                    )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text("mouya-q", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = textPrimary())
+                            Text("GitHub · @mouya-q", fontSize = 14.sp, color = textSecondary())
+                        }
+                        Icon(
+                            Icons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            tint = textSecondary(),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
 
                 SettingSection("项目", surfaceAlpha = cardAlpha, softBlur = true) {
@@ -143,7 +183,7 @@ fun AboutPage(
                         title = "GitHub 仓库",
                         subtitle = "https://github.com/mouya-q/LiquidFrame",
                         trailing = {
-                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
                         },
                         onClick = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mouya-q/LiquidFrame")))
@@ -154,14 +194,15 @@ fun AboutPage(
                 SettingSection("关于", surfaceAlpha = cardAlpha, softBlur = true) {
                     SettingRow(
                         title = "模块说明",
-                        subtitle = "LiquidFrame 是一个 LSPosed 模块，为小米相机水印渲染液态玻璃材质",
+                        subtitle = "LiquidFrame 为小米相机水印添加液态玻璃效果",
                     )
                     SettingDivider()
                     SettingRow(
                         title = "技术栈",
-                        subtitle = "Xposed API 82 · backdrop RuntimeShader · Compose · pure-Kotlin pixel renderer",
+                        subtitle = "Xposed · Compose · RuntimeShader",
                     )
                 }
+
             }
 
             AboutHero(
@@ -360,13 +401,23 @@ private fun colorsForCycleIndex(preset: MiuixOs3Preset, index: Int): FloatArray 
     else -> preset.colors2
 }
 
-private fun interpolateMiuixColors(preset: MiuixOs3Preset, stage: Float): FloatArray {
+private fun interpolateMiuixColors(
+    preset: MiuixOs3Preset,
+    stage: Float,
+    output: FloatArray,
+): FloatArray {
     val base = stage.toInt()
     val fraction = stage - base
     val start = colorsForCycleIndex(preset, base)
     val end = colorsForCycleIndex(preset, base + 1)
-    return FloatArray(16) { index -> start[index] + (end[index] - start[index]) * fraction }
+    for (index in 0 until 16) {
+        output[index] = start[index] + (end[index] - start[index]) * fraction
+    }
+    return output
 }
+
+private fun interpolateMiuixColors(preset: MiuixOs3Preset, stage: Float): FloatArray =
+    interpolateMiuixColors(preset, stage, FloatArray(16))
 
 private class MiuixOs3BackgroundRenderer {
     private val api33Renderer = if (Build.VERSION.SDK_INT >= 33) {
@@ -391,6 +442,10 @@ private class MiuixOs3BackgroundRenderer {
     private class Api33Renderer {
         private val shader = RuntimeShader(MIUIX_OS3_FRAGMENT_SHADER)
         private val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG)
+        private val resolution = FloatArray(2)
+        private val bounds = FloatArray(4)
+        private val animatedPoints = FloatArray(8)
+        private val interpolatedColors = FloatArray(16)
 
         fun draw(
             canvas: android.graphics.Canvas,
@@ -403,7 +458,9 @@ private class MiuixOs3BackgroundRenderer {
         ) {
             if (width <= 0f || height <= 0f) return
 
-            shader.setFloatUniform("uResolution", floatArrayOf(width, height))
+            resolution[0] = width
+            resolution[1] = height
+            shader.setFloatUniform("uResolution", resolution)
             shader.setFloatUniform("uTranslateY", 0f)
             shader.setFloatUniform("uNoiseScale", 1.5f)
             shader.setFloatUniform("uPointRadiusMulti", 1f)
@@ -415,16 +472,18 @@ private class MiuixOs3BackgroundRenderer {
 
             val drawHeight = height * 0.5f
             val heightRatio = drawHeight / height
-            val bound = if (width <= height) {
-                floatArrayOf(0f, 1f - heightRatio, 1f, heightRatio)
+            bounds[0] = 0f
+            bounds[2] = 1f
+            if (width <= height) {
+                bounds[1] = 1f - heightRatio
+                bounds[3] = heightRatio
             } else {
                 val aspectRatio = width / height
                 val contentCenterY = 1f - heightRatio / 2f
-                floatArrayOf(0f, contentCenterY - aspectRatio / 2f, 1f, aspectRatio)
+                bounds[1] = contentCenterY - aspectRatio / 2f
+                bounds[3] = aspectRatio
             }
-            shader.setFloatUniform("uBound", bound)
-
-            val animatedPoints = FloatArray(8)
+            shader.setFloatUniform("uBound", bounds)
             for (i in 0 until 4) {
                 val sourceX = preset.points[i * 3]
                 val sourceY = preset.points[i * 3 + 1]
@@ -434,7 +493,8 @@ private class MiuixOs3BackgroundRenderer {
                 animatedPoints[i * 2 + 1] = animatedY
             }
             shader.setFloatUniform("uPointsAnim", animatedPoints)
-            shader.setFloatUniform("uColors", interpolateMiuixColors(preset, colorStage))
+            interpolateMiuixColors(preset, colorStage, interpolatedColors)
+            shader.setFloatUniform("uColors", interpolatedColors)
 
             paint.shader = shader
             paint.alpha = (alpha.coerceIn(0f, 1f) * 255f).toInt()

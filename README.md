@@ -14,6 +14,13 @@ LiquidFrame is an LSPosed module that replaces the watermark on supported Xiaomi
 
 This project is not affiliated with or endorsed by Xiaomi, Leica or Apple.
 
+## Latest version: v2.4.1
+
+- The bottom dock now contains Home, Settings and About; runtime logs sit at the bottom of Home.
+- Material and capsule controls share one Settings page. Parameter groups use Miuix glass tabs instead of collapsible sections.
+- The About page uses a developer avatar bundled in the APK; the app does not request it from GitHub at runtime.
+- Home provides the camera restart action, and HyperOS/device details come from system properties.
+
 ## Features
 
 - Replaces the stock watermark on supported camera paths.

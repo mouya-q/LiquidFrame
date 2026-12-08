@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -21,10 +22,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,6 +34,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
@@ -62,39 +62,45 @@ val LocalMiuixBackdrop = staticCompositionLocalOf<MiuixBackdrop?> { null }
 @Composable
 fun LiquidBackdropProvider(
     modifier: Modifier = Modifier,
-    image: android.graphics.Bitmap? = null,
+    overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val backdrop = rememberLayerBackdrop()
+    // Page controls sample the static surface. The dock gets a separate recording of
+    // the composed page; it must never be read by the page it is recording.
+    val pageBackdrop = rememberLayerBackdrop()
+    val dockBackdrop = rememberLayerBackdrop()
     val dark = isSystemInDarkTheme()
-    val imageBitmap = image?.let { remember(it) { it.asImageBitmap() } }
-    val miuixBackdrop = rememberMiuixLayerBackdrop(
-        onDraw = {
-            // Forward into the kyant recording so both glass systems sample the same
-            // pixels; drawing the photo twice would double the capture cost.
-            with(backdrop) {
-                drawBackdrop(density = this@rememberMiuixLayerBackdrop)
-            }
-        },
-    )
+    val pageMiuixBackdrop = rememberMiuixLayerBackdrop()
+    val dockMiuixBackdrop = rememberMiuixLayerBackdrop()
+    val surface = if (dark) Color(0xFF0B0B0D) else Color(0xFFF6F6F6)
+
     Box(modifier.fillMaxSize()) {
-        // Glass needs something behind it. A flat colour here makes every
-        // blur/lens surface read as plain white, so the photo is the layer.
-        Canvas(Modifier.layerBackdrop(backdrop).fillMaxSize()) {
-            if (imageBitmap != null) {
-                drawImage(
-                    image = imageBitmap,
-                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-                )
-            } else {
-                drawRect(if (dark) Color(0xFF0B0B0D) else Color(0xFFFFFFFF))
+        Box(
+            Modifier
+                .fillMaxSize()
+                .layerBackdrop(dockBackdrop)
+                .miuixLayerBackdrop(dockMiuixBackdrop),
+        ) {
+            Canvas(
+                Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(pageBackdrop)
+                    .miuixLayerBackdrop(pageMiuixBackdrop),
+            ) {
+                drawRect(surface)
+            }
+            CompositionLocalProvider(
+                LocalLiquidBackdrop provides pageBackdrop,
+                LocalMiuixBackdrop provides pageMiuixBackdrop,
+            ) {
+                content()
             }
         }
         CompositionLocalProvider(
-            LocalLiquidBackdrop provides backdrop,
-            LocalMiuixBackdrop provides miuixBackdrop,
+            LocalLiquidBackdrop provides dockBackdrop,
+            LocalMiuixBackdrop provides dockMiuixBackdrop,
         ) {
-            content()
+            overlay()
         }
     }
 }

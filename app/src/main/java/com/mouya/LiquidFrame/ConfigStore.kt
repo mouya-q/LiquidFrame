@@ -2,6 +2,8 @@ package com.mouya.LiquidFrame
 
 import android.os.SystemClock
 import com.mouya.LiquidFrame.glass.GlassParams
+import com.mouya.LiquidFrame.glass.LogoPreset
+import com.mouya.LiquidFrame.glass.LogoPosition
 import java.io.File
 import java.util.Locale
 
@@ -363,17 +365,15 @@ object ConfigStore {
         val version = cached["version"]?.toIntOrNull() ?: 1
         if (version < 2) return "Apple"
         val stored = cached[KEY_CAPSULE_LOGO_PRESET]?.trim().orEmpty()
-        return when (stored.lowercase(Locale.US)) {
-            "apple" -> "Apple"
-            "leica" -> "Leica"
-            "leicawhite" -> "LeicaWhite"
-            "none", "off", "disabled" -> "None"
-            else -> "Apple"
-        }
+        return LogoPreset.entries.firstOrNull { it.name.equals(stored, ignoreCase = true) }?.name
+            ?: when (stored.lowercase(Locale.US)) {
+                "off", "disabled" -> "None"
+                else -> "Apple"
+            }
     }
 
-    fun capsuleLogoPosition(): String = cached[KEY_CAPSULE_LOGO_POSITION]?.trim()
-        ?.takeIf { it.isNotBlank() } ?: "MIDDLE"
+    fun capsuleLogoPosition(): String =
+        LogoPosition.fromName(cached[KEY_CAPSULE_LOGO_POSITION]).name
 
     fun snapshot(): MutableMap<String, String> {
         val p = glassParams()

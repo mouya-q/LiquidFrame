@@ -15,6 +15,7 @@ import com.mouya.LiquidFrame.glass.PanelScan
 import com.mouya.LiquidFrame.glass.GlassParams
 import com.mouya.LiquidFrame.glass.LiquidGlassOptics
 import com.mouya.LiquidFrame.glass.LogoPreset
+import com.mouya.LiquidFrame.glass.LogoBitmapFactory
 import com.mouya.LiquidFrame.glass.PanelRect
 import com.mouya.LiquidFrame.glass.CropRect
 import de.robv.android.xposed.XC_MethodHook
@@ -190,15 +191,19 @@ object WatermarkHooks {
                         }
                     }
 
-                    when (preset) {
+                    val source = when (preset) {
                         LogoPreset.Leica -> decodeAsset("leica_logo.png")
                         LogoPreset.LeicaWhite -> decodeAsset("leica_wordmark_white.png") ?: decodeAsset("leica_logo.png")
                         LogoPreset.Apple -> decodeDrawable("drawable/logo_apple.xml")
-                        else -> {
-
-                            decodeAsset("leica_wordmark_white.png") ?: decodeAsset("leica_logo.png")
-                        }
+                            ?: LogoBitmapFactory.wordmark("Apple")
+                        LogoPreset.Xiaomi -> LogoBitmapFactory.wordmark("xiaomi")
+                        LogoPreset.Hasselblad -> LogoBitmapFactory.wordmark("HASSELBLAD")
+                        LogoPreset.Zeiss -> LogoBitmapFactory.wordmark("ZEISS")
+                        LogoPreset.None -> null
                     }
+                    val normalized = source?.let { LogoBitmapFactory.whiteSilhouette(it) }
+                    if (source != null && normalized !== source) source.recycle()
+                    normalized
                 }
                 if (bmp != null) log("loadLogo: decoded ${bmp.width}x${bmp.height} for preset ${preset.name}")
                 else log("loadLogo: asset not found for preset ${preset.name}")

@@ -23,31 +23,43 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.glass.glass
+import top.yukonga.miuix.kmp.material.GlassShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,7 +69,7 @@ import java.util.Locale
 
 object LiquidColors {
     val blue = Color(0xFF007AFF)
-    val lightBg = Color(0xFFFFFFFF)
+    val lightBg = Color(0xFFF6F6F6)
     val darkBg = Color(0xFF0B0B0D)
     val lightSurface = Color(0xFFFFFFFF)
     val darkSurface = Color(0xFF1C1C1E)
@@ -95,6 +107,194 @@ fun separatorColor(): Color = if (isDark()) LiquidColors.darkSeparator else Liqu
 
 @Composable
 fun surfaceColor(): Color = if (isDark()) LiquidColors.darkSurface else LiquidColors.lightSurface
+
+@Composable
+fun MaterialPresetTile(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    variant: Int = 0,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val swatchColors = remember(variant) {
+        when (variant) {
+            1 -> listOf(Color(0xFFE4F4FF), Color(0xFF4AA8F3), Color(0xFFF6FBFF))
+            2 -> listOf(Color(0xFFF3EAFE), Color(0xFFA4A8E8), Color(0xFFE3EDFF))
+            3 -> listOf(Color(0xFF1C2942), Color(0xFF4776A7), Color(0xFF111A2B))
+            else -> listOf(Color(0xFFEAF3FF), Color(0xFFA9C9EC), Color(0xFFF4EDFF))
+        }
+    }
+    val container by animateColorAsState(
+        targetValue = if (selected) LiquidColors.blue.copy(alpha = 0.10f)
+        else MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.48f),
+        animationSpec = tween(durationMillis = 180),
+        label = "presetTileSurface",
+    )
+    val outline by animateColorAsState(
+        targetValue = if (selected) LiquidColors.blue.copy(alpha = 0.62f) else separatorColor(),
+        animationSpec = tween(durationMillis = 180),
+        label = "presetTileOutline",
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(78.dp)
+            .clip(shape)
+            .background(container)
+            .border(if (selected) 1.dp else 0.5.dp, outline, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        title,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textPrimary(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (selected) {
+                        Text(
+                            "✓",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LiquidColors.blue,
+                        )
+                    }
+                }
+                Text(
+                    subtitle,
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    color = textSecondary(),
+                    maxLines = 2,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(width = 42.dp, height = 30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.linearGradient(swatchColors))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.46f), RoundedCornerShape(10.dp)),
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(5.dp)
+                        .fillMaxWidth(0.62f)
+                        .height(3.dp)
+                        .clip(Capsule())
+                        .background(Color.White.copy(alpha = 0.88f)),
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(5.dp)
+                        .size(13.dp, 6.dp)
+                        .clip(Capsule())
+                        .background(Color.White.copy(alpha = 0.26f)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun LogFilterChip(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val container by animateColorAsState(
+        targetValue = if (selected) tint.copy(alpha = 0.11f)
+        else MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.42f),
+        animationSpec = tween(durationMillis = 160),
+        label = "logFilterSurface",
+    )
+    val outline by animateColorAsState(
+        targetValue = if (selected) tint.copy(alpha = 0.34f) else separatorColor(),
+        animationSpec = tween(durationMillis = 160),
+        label = "logFilterOutline",
+    )
+
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(container)
+            .border(0.5.dp, outline, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            label,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) textPrimary() else textSecondary(),
+        )
+        Text(
+            count.toString(),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) tint else textSecondary(),
+        )
+    }
+}
+
+@Composable
+fun WorkspaceHeader(
+    title: String,
+    subtitle: String,
+    eyebrow: String = "",
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (eyebrow.isNotBlank()) {
+            Text(
+                eyebrow.uppercase(Locale.ROOT),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.35.sp,
+                color = textSecondary(),
+            )
+        }
+        Text(
+            title,
+            fontSize = 29.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.65).sp,
+            color = textPrimary(),
+        )
+        Text(
+            subtitle,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = textSecondary(),
+        )
+    }
+}
 
 @Composable
 fun GlassCard(
@@ -298,19 +498,27 @@ fun StatusPill(text: String, color: Color) {
         animationSpec = tween(durationMillis = 260),
         label = "statusPillColor",
     )
-    Box(
-        Modifier
+    Row(
+        modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(animatedColor.copy(alpha = 0.14f))
+            .background(animatedColor.copy(alpha = 0.12f))
+            .border(0.5.dp, animatedColor.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
             .padding(horizontal = 11.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-
+        Box(
+            Modifier
+                .size(6.dp)
+                .clip(RoundedCornerShape(50))
+                .background(animatedColor),
+        )
         Crossfade(
             targetState = text,
             animationSpec = tween(durationMillis = 200),
             label = "statusPillText",
         ) { label: String ->
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = animatedColor)
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = animatedColor)
         }
     }
 }
@@ -325,12 +533,15 @@ fun SettingDropdownRow(
 ) {
     // Miuix renders the panel and its spring; this row only maps the value/label pairs
     // onto the index-based API it expects.
-    val values = options.map { it.first }
-    LiquidDropdownRow(
-        label = title,
-        subtitle = subtitle,
-        options = options.map { it.second },
-        selectedIndex = values.indexOf(selected).coerceAtLeast(0),
-        onSelected = { index -> onSelected(values[index]) },
-    )
+    val values = remember(options) { options.map { it.first } }
+    val labels = remember(options) { options.map { it.second } }
+    key(selected) {
+        LiquidDropdownRow(
+            label = title,
+            subtitle = subtitle,
+            options = labels,
+            selectedIndex = values.indexOf(selected).coerceAtLeast(0),
+            onSelected = { index -> onSelected(values[index]) },
+        )
+    }
 }
