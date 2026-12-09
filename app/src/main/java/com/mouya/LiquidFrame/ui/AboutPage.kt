@@ -301,6 +301,9 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
         includeFontPadding = false
     }
 
+    private var rootBlurReady = false
+    private var lastVersionText = ""
+
     private val content = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
@@ -364,10 +367,16 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
     }
 
     fun configure(dark: Boolean, versionText: String) {
-        enableRootBlur()
+        if (!rootBlurReady) {
+            enableRootBlur()
+            rootBlurReady = true
+        }
         logo.setThemeDark(dark)
         wordmark.setThemeDark(dark)
-        version.text = versionText
+        if (lastVersionText != versionText) {
+            version.text = versionText
+            lastVersionText = versionText
+        }
         version.setTextColor(
             if (dark) NativeColor.argb(198, 255, 255, 255)
             else NativeColor.argb(198, 17, 17, 19),
