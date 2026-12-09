@@ -73,10 +73,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
 import com.mouya.LiquidFrame.R
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.math.floor
 
 private const val HERO_HEIGHT_FRACTION = 0.40f
 private val BACKGROUND_FADE_DISTANCE = 280.dp
@@ -315,7 +317,7 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xFF7064C8.toInt(), 0xFFAE73BD.toInt()),
             ).apply {
-                cornerRadius = dp(28f)
+                cornerRadius = dp(28f).toFloat()
             }
             clipToOutline = true
             addView(
