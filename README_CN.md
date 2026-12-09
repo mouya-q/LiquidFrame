@@ -6,23 +6,20 @@
 
 [English](README.md)
 
-LiquidFrame 是一个 LSPosed 模块，可替换小米相机支持路径中的照片水印，并绘制液态玻璃风格的胶囊。仓库还包含一个用于预览材质效果的独立示例应用。
+LiquidFrame 是一个 LSPosed 模块，可替换小米相机支持路径中的照片水印，并绘制液态玻璃风格的胶囊。配套应用用于预览和调整材质。
 
 本项目与小米、徕卡和 Apple 无关联，也未获得其认可。
 
-## 最新版本：v2.4.1
+## 当前版本
 
-- 底部导航只保留首页、设置、关于；运行日志移至首页最下方。
-- 材质与胶囊共用设置页，参数类别通过 MIUIX 玻璃标签切换，不再折叠隐藏。
-- 关于页使用随 APK 打包的 GitHub 开发者头像，应用运行时不会请求 GitHub。
-- 首页提供相机重启入口；HyperOS 版本和设备市场型号通过系统属性读取。
+v2.4.1（49）
 
 ## 功能
 
 - 在支持的相机水印路径中替换原水印。
 - 从当前拍摄记录读取设备、时间、曝光和定位信息；缺失字段会省略。
 - 使用 CPU 像素渲染器绘制折射、色散、模糊和边缘效果。
-- 提供 Compose 设置界面和材质示例应用。
+- 提供 Compose 设置界面和实时预览。
 
 ## 效果预览
 
@@ -43,10 +40,6 @@ LiquidFrame 是一个 LSPosed 模块，可替换小米相机支持路径中的�
 - LSPosed 或兼容 Xposed API 82 的框架
 - Root 权限
 
-**示例应用 `gallery/`**
-
-- Android 13（API 33）及以上
-- 无需 Root 或 LSPosed
 
 ## 安装
 
@@ -62,20 +55,16 @@ LiquidFrame 是一个 LSPosed 模块，可替换小米相机支持路径中的�
 需要 JDK 21 和 Android SDK Platform 37。
 
 ```bash
-./gradlew :app:assembleDebug :gallery:assembleDebug
+./gradlew :app:assembleDebug
 ```
 
-APK 输出目录：
-
-- `app/build/outputs/apk/`
-- `gallery/build/outputs/apk/`
+APK 输出目录：`app/build/outputs/apk/`
 
 发布构建的签名配置见 [SIGNING_SETUP.md](SIGNING_SETUP.md)。
 
 ## 目录
 
 - `app/`：LSPosed 模块、设置界面和 CPU 材质渲染器
-- `gallery/`：材质示例应用及实时渲染组件
 - `tools/`：相机 APK / DEX 分析和匹配器验证脚本
 - `docs/`：离设备渲染示例
 

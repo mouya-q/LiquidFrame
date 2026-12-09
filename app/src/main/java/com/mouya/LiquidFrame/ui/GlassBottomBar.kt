@@ -21,7 +21,7 @@ val DockHostHeight = 72.dp
 val DockContentClearance = 86.dp
 
 enum class LiquidPage {
-    Home, Settings, About
+    Home, Diagnostics, Settings, About
 }
 
 private data class DockTab(val page: LiquidPage, val icon: ImageVector, val label: String)
@@ -35,11 +35,6 @@ private val glassDockItems = dockTabs.map { tab ->
     GlassNavigationItem(icon = tab.icon, label = tab.label)
 }
 
-/**
- * The floating bottom dock. Rendering is delegated to Miuix's glass navigation bar:
- * it owns the backdrop sampling, the sliding indicator springs and the press
- * feedback, so a here-rolled capsule would only diverge from the HyperOS look.
- */
 @Composable
 fun GlassBottomBar(
     currentPage: LiquidPage,
@@ -100,7 +95,6 @@ fun GlassSettingsTabRow(
         )
     }
 }
-
 
 @Composable
 fun GlassSettingCategoryTabRow(
