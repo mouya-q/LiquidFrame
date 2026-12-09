@@ -1,6 +1,22 @@
 package com.mouya.LiquidFrame.ui
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Canvas as NativeCanvas
+import android.graphics.Color as NativeColor
+import android.graphics.ColorFilter as NativeColorFilter
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable as NativeDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.net.Uri
 import android.graphics.Paint as NativePaint
 import android.graphics.RuntimeShader
@@ -9,12 +25,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,15 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,18 +68,17 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.viewinterop.AndroidView
 import com.mouya.LiquidFrame.R
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.floor
-import kotlin.math.abs
 
 private const val HERO_HEIGHT_FRACTION = 0.40f
 private val BACKGROUND_FADE_DISTANCE = 280.dp
@@ -136,14 +142,11 @@ fun AboutPage(
                     .fillMaxHeight()
                     .align(Alignment.TopCenter)
                     .verticalScroll(scrollState)
-                    .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp + DockContentClearance),
+                    .padding(start = 18.dp, end = 18.dp, top = 136.dp, bottom = 24.dp + DockContentClearance),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 AboutHero(
                     dark = dark,
-                    preset = preset,
-                    colorStageState = colorStage,
-                    animationClock = animationClock,
                     logoAlpha = wordmarkAlpha,
                     logoScale = wordmarkScale,
                     versionName = versionName,
@@ -273,57 +276,226 @@ private fun AboutBackground(
 @Composable
 private fun AboutHero(
     dark: Boolean,
-    preset: MiuixOs3Preset,
-    colorStageState: State<Float>,
-    animationClock: AboutAnimationClock,
     logoAlpha: Float,
     logoScale: Float,
     versionName: String,
     versionCode: Int,
     modifier: Modifier = Modifier,
 ) {
-    val colorStage = colorStageState.value
-    val animationTime = animationClock.time
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Column(
-            modifier = Modifier.graphicsLayer {
-                alpha = logoAlpha
-                scaleX = logoScale
-                scaleY = logoScale
-            },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(112.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF7064C8), Color(0xFFAE73BD)),
-                        ),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_liquidframe_foreground),
-                    contentDescription = "LiquidFrame",
-                    contentScale = ContentScale.Fit,
-                    colorFilter = ColorFilter.tint(Color.White),
-                    modifier = Modifier.fillMaxSize().padding(14.dp),
-                )
+    AndroidView(
+        factory = { BrandHeaderView(it) },
+        update = { it.configure(dark, "$versionName ($versionCode)") },
+        modifier = modifier.graphicsLayer {
+            alpha = logoAlpha
+            scaleX = logoScale
+            scaleY = logoScale
+        },
+    )
+}
+
+private class BrandHeaderView(context: Context) : FrameLayout(context) {
+    private val logo = BrandBlendImageView(context)
+    private val wordmark = BrandBlendImageView(context)
+    private val version = TextView(context).apply {
+        gravity = Gravity.CENTER
+        textSize = 14f
+        typeface = Typeface.create(typeface, Typeface.BOLD)
+        includeFontPadding = false
+    }
+
+    private var rootBlurReady = false
+    private var lastVersionText = ""
+
+    private val content = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        clipChildren = false
+        clipToPadding = false
+
+        val iconTile = FrameLayout(context).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF7064C8.toInt(), 0xFFAE73BD.toInt()),
+            ).apply {
+                cornerRadius = dp(28f).toFloat()
             }
-            Spacer(Modifier.height(14.dp))
-            GradientWordmark(dark, preset, colorStage, animationTime)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "$versionName ($versionCode)",
-                fontSize = 14.sp,
-                color = if (dark) Color.White.copy(alpha = 0.78f)
-                else Color(0xFF111113).copy(alpha = 0.78f),
+            clipToOutline = true
+            addView(
+                logo,
+                LayoutParams(dp(112f), dp(112f), Gravity.CENTER),
+            )
+        }
+        addView(iconTile, LinearLayout.LayoutParams(dp(112f), dp(112f)))
+
+        val availableWidth = resources.displayMetrics.widthPixels - dp(36f)
+        val wordmarkWidth = minOf(dp(280f), (availableWidth * .78f).toInt())
+        addView(
+            wordmark,
+            LinearLayout.LayoutParams(wordmarkWidth, dp(52f)).apply {
+                topMargin = dp(14f)
+            },
+        )
+        addView(
+            version,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(18f)
+            },
+        )
+    }
+
+    init {
+        alpha = .85f
+        clipChildren = false
+        clipToPadding = false
+        addView(
+            content,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ),
+        )
+
+        logo.setBlendDrawable(
+            context.getDrawable(R.drawable.ic_liquidframe_foreground)!!.mutate().apply {
+                setTint(NativeColor.WHITE)
+            },
+            false,
+        )
+        wordmark.setBlendDrawable(BrandWordmarkDrawable(context), false)
+    }
+
+    fun configure(dark: Boolean, versionText: String) {
+        if (!rootBlurReady) {
+            enableRootBlur()
+            rootBlurReady = true
+        }
+        logo.setThemeDark(dark)
+        wordmark.setThemeDark(dark)
+        if (lastVersionText != versionText) {
+            version.text = versionText
+            lastVersionText = versionText
+        }
+        version.setTextColor(
+            if (dark) NativeColor.argb(198, 255, 255, 255)
+            else NativeColor.argb(198, 17, 17, 19),
+        )
+    }
+
+    private fun enableRootBlur() {
+        runCatching {
+            View::class.java.getMethod("setMiBackgroundBlurMode", Int::class.javaPrimitiveType)
+                .invoke(this, 1)
+            View::class.java.getMethod("setMiBackgroundBlurRadius", Int::class.javaPrimitiveType)
+                .invoke(this, dp(50f))
+            View::class.java.getMethod("setMiViewBlurMode", Int::class.javaPrimitiveType)
+                .invoke(this, 0)
+        }
+    }
+
+    private fun dp(value: Float): Int =
+        (value * resources.displayMetrics.density + .5f).toInt()
+}
+
+private class BrandBlendImageView(context: Context) : ImageView(context) {
+    private var darkTheme = false
+
+    init {
+        scaleType = ScaleType.FIT_CENTER
+    }
+
+    fun setBlendDrawable(drawable: NativeDrawable, dark: Boolean) {
+        background = drawable
+        darkTheme = dark
+        applyBlend()
+    }
+
+    fun setThemeDark(dark: Boolean) {
+        if (darkTheme == dark) return
+        darkTheme = dark
+        applyBlend()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        applyBlend()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyBlend()
+    }
+
+    private fun applyBlend() {
+        val colors = if (darkTheme) {
+            intArrayOf(0xE6A1A1A1.toInt(), 0x4DE6E6E6, 0xFF1AF500.toInt())
+        } else {
+            intArrayOf(0xCC4A4A4A.toInt(), 0xFF4F4F4F.toInt(), 0xFF1AF200.toInt())
+        }
+        val modes = intArrayOf(if (darkTheme) 18 else 19, 100, 106)
+        val applied = runCatching {
+            View::class.java.getMethod("setMiViewBlurMode", Int::class.javaPrimitiveType)
+                .invoke(this, 3)
+            runCatching {
+                View::class.java.getMethod("clearMiBackgroundBlendColor").invoke(this)
+            }
+            val addColor = View::class.java.getMethod(
+                "addMiBackgroundBlendColor",
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+            )
+            colors.indices.forEach { index ->
+                addColor.invoke(this, colors[index], modes[index])
+            }
+        }.isSuccess
+
+        backgroundTintList = if (applied) {
+            null
+        } else {
+            ColorStateList.valueOf(
+                if (darkTheme) NativeColor.argb(217, 185, 180, 200)
+                else NativeColor.argb(204, 74, 74, 74),
             )
         }
     }
 }
+
+private class BrandWordmarkDrawable(context: Context) : NativeDrawable() {
+    private val label = "LiquidFrame"
+    private val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+        color = NativeColor.WHITE
+        textSize = 38f * context.resources.displayMetrics.scaledDensity
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private val metrics = paint.fontMetrics
+    private val contentWidth = paint.measureText(label).coerceAtLeast(1f)
+    private val contentHeight = (metrics.descent - metrics.ascent).coerceAtLeast(1f)
+
+    override fun draw(canvas: NativeCanvas) {
+        val b = bounds
+        if (b.width() <= 0 || b.height() <= 0) return
+        canvas.save()
+        canvas.translate(b.left.toFloat(), b.top.toFloat())
+        canvas.scale(b.width() / contentWidth, b.height() / contentHeight)
+        canvas.drawText(label, 0f, -metrics.ascent, paint)
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: NativeColorFilter?) {
+        paint.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
 
 private class AboutAnimationClock {
     var time by mutableFloatStateOf(0f)
@@ -539,108 +711,6 @@ private class MiuixOs3BackgroundRenderer {
     }
 }
 
-@Composable
-private fun GradientWordmark(
-    dark: Boolean,
-    preset: MiuixOs3Preset,
-    colorStage: Float,
-    animationTime: Float,
-) {
-    val baseColor = if (dark) Color(0xFFF4F3F7) else Color(0xFF17151B)
-    val overlayColors = remember(preset, colorStage, dark) {
-        saturatedWordmarkColors(preset, colorStage, dark)
-    }
-    val drift = kotlin.math.sin(animationTime * (2f * Math.PI.toFloat() / 16f)) * 0.24f
-
-    Text(
-        text = "LiquidFrame",
-        style = TextStyle(
-            color = baseColor,
-            fontSize = 38.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.8).sp,
-        ),
-        maxLines = 1,
-        modifier = Modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithCache {
-                val shift = size.width * drift
-                val flow = Brush.linearGradient(
-                    colors = overlayColors,
-                    start = Offset(-size.width * 0.18f + shift, 0f),
-                    end = Offset(size.width * 1.18f + shift, size.height),
-                    tileMode = TileMode.Mirror,
-                )
-                onDrawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = flow,
-                        alpha = if (dark) 0.68f else 0.82f,
-                        blendMode = BlendMode.SrcAtop,
-                    )
-                }
-            },
-    )
-}
-
-private fun saturatedWordmarkColors(
-    preset: MiuixOs3Preset,
-    stage: Float,
-    dark: Boolean,
-): List<Color> {
-    val source = interpolateMiuixColors(preset, stage)
-    val colors = (0 until 4).map { index ->
-        val offset = index * 4
-        val r = source[offset]
-        val g = source[offset + 1]
-        val b = source[offset + 2]
-        val max = maxOf(r, g, b)
-        val min = minOf(r, g, b)
-        val delta = max - min
-        val hue = when {
-            delta < 0.0001f -> 250f + index * 18f
-            max == r -> 60f * (((g - b) / delta).mod(6f))
-            max == g -> 60f * ((b - r) / delta + 2f)
-            else -> 60f * ((r - g) / delta + 4f)
-        }.let { if (it < 0f) it + 360f else it }
-        hue to hsvWordmarkColor(
-            hue = hue,
-            saturation = if (dark) 0.62f else 0.84f,
-            value = if (dark) 0.92f else 0.68f,
-        )
-    }
-
-    // The source palette usually contributes blue and rose endpoints.
-    // Interpolate their hue arc so violet remains between them instead of
-    // repeating nearly identical pink stops.
-    val hues = colors.map { it.first }.sorted()
-    val firstHue = hues.first()
-    val lastHue = hues.last()
-    val stops = floatArrayOf(0f, 0.34f, 0.68f, 1f)
-    return stops.map { fraction ->
-        hsvWordmarkColor(
-            hue = firstHue + (lastHue - firstHue) * fraction,
-            saturation = if (dark) 0.62f else 0.84f,
-            value = if (dark) 0.92f else 0.68f,
-        )
-    }
-}
-
-private fun hsvWordmarkColor(hue: Float, saturation: Float, value: Float): Color {
-    val h = (hue / 60f).mod(6f)
-    val chroma = value * saturation
-    val x = chroma * (1f - abs(h.mod(2f) - 1f))
-    val m = value - chroma
-    val (r, g, b) = when (h.toInt()) {
-        0 -> Triple(chroma, x, 0f)
-        1 -> Triple(x, chroma, 0f)
-        2 -> Triple(0f, chroma, x)
-        3 -> Triple(0f, x, chroma)
-        4 -> Triple(x, 0f, chroma)
-        else -> Triple(chroma, 0f, x)
-    }
-    return Color(r + m, g + m, b + m)
-}
 
 private val MIUIX_OS3_FRAGMENT_SHADER = """
 uniform float2 uResolution;
