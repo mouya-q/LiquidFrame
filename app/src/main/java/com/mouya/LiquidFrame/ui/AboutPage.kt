@@ -322,7 +322,7 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
         }
         addView(iconTile, LinearLayout.LayoutParams(dp(112f), dp(112f)))
 
-        val availableWidth = (resources.displayMetrics.widthPixels / resources.displayMetrics.density - dp(36f))
+        val availableWidth = resources.displayMetrics.widthPixels - dp(36f)
         val wordmarkWidth = minOf(dp(280f), (availableWidth * .78f).toInt())
         addView(
             wordmark,
