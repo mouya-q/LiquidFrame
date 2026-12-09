@@ -8,7 +8,6 @@ import android.graphics.Canvas as NativeCanvas
 import android.graphics.Color as NativeColor
 import android.graphics.ColorFilter as NativeColorFilter
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable as NativeDrawable
 import android.view.Gravity
@@ -147,6 +146,7 @@ fun AboutPage(
             ) {
                 AboutHero(
                     dark = dark,
+                    animationTime = animationClock.time,
                     logoAlpha = wordmarkAlpha,
                     logoScale = wordmarkScale,
                     versionName = versionName,
@@ -276,6 +276,7 @@ private fun AboutBackground(
 @Composable
 private fun AboutHero(
     dark: Boolean,
+    animationTime: Float,
     logoAlpha: Float,
     logoScale: Float,
     versionName: String,
@@ -284,7 +285,7 @@ private fun AboutHero(
 ) {
     AndroidView(
         factory = { BrandHeaderView(it) },
-        update = { it.configure(dark, "$versionName ($versionCode)") },
+        update = { it.configure(dark, "$versionName ($versionCode)", animationTime) },
         modifier = modifier.graphicsLayer {
             alpha = logoAlpha
             scaleX = logoScale
@@ -294,7 +295,6 @@ private fun AboutHero(
 }
 
 private class BrandHeaderView(context: Context) : FrameLayout(context) {
-    private val logo = BrandBlendImageView(context)
     private val wordmark = BrandBlendImageView(context)
     private val version = TextView(context).apply {
         gravity = Gravity.CENTER
@@ -312,28 +312,11 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
         clipChildren = false
         clipToPadding = false
 
-        val iconTile = FrameLayout(context).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF7064C8.toInt(), 0xFFAE73BD.toInt()),
-            ).apply {
-                cornerRadius = dp(28f).toFloat()
-            }
-            clipToOutline = true
-            addView(
-                logo,
-                LayoutParams(dp(112f), dp(112f), Gravity.CENTER),
-            )
-        }
-        addView(iconTile, LinearLayout.LayoutParams(dp(112f), dp(112f)))
-
         val availableWidth = resources.displayMetrics.widthPixels - dp(36f)
-        val wordmarkWidth = minOf(dp(280f), (availableWidth * .78f).toInt())
+        val wordmarkWidth = minOf(dp(280f), (availableWidth * .84f).toInt())
         addView(
             wordmark,
-            LinearLayout.LayoutParams(wordmarkWidth, dp(52f)).apply {
-                topMargin = dp(14f)
-            },
+            LinearLayout.LayoutParams(wordmarkWidth, dp(64f)),
         )
         addView(
             version,
@@ -358,22 +341,14 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
                 Gravity.CENTER,
             ),
         )
-
-        logo.setBlendDrawable(
-            context.getDrawable(R.drawable.ic_liquidframe_foreground)!!.mutate().apply {
-                setTint(NativeColor.WHITE)
-            },
-            false,
-        )
         wordmark.setBlendDrawable(BrandWordmarkDrawable(context), false)
     }
 
-    fun configure(dark: Boolean, versionText: String) {
+    fun configure(dark: Boolean, versionText: String, animationTime: Float) {
         if (!rootBlurReady) {
             enableRootBlur()
             rootBlurReady = true
         }
-        logo.setThemeDark(dark)
         wordmark.setThemeDark(dark)
         if (lastVersionText != versionText) {
             version.text = versionText
@@ -383,6 +358,7 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
             if (dark) NativeColor.argb(198, 255, 255, 255)
             else NativeColor.argb(198, 17, 17, 19),
         )
+        wordmark.refreshBlendFrame(animationTime)
     }
 
     private fun enableRootBlur() {
@@ -402,6 +378,7 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
 
 private class BrandBlendImageView(context: Context) : ImageView(context) {
     private var darkTheme = false
+    private var lastBlendFrame = -1f
 
     init {
         scaleType = ScaleType.FIT_CENTER
@@ -417,6 +394,14 @@ private class BrandBlendImageView(context: Context) : ImageView(context) {
         if (darkTheme == dark) return
         darkTheme = dark
         applyBlend()
+    }
+
+    fun refreshBlendFrame(frame: Float) {
+        if (frame == lastBlendFrame) return
+        lastBlendFrame = frame
+        background?.invalidateSelf()
+        applyBlend()
+        invalidate()
     }
 
     override fun onAttachedToWindow() {
@@ -467,20 +452,30 @@ private class BrandWordmarkDrawable(context: Context) : NativeDrawable() {
     private val label = "LiquidFrame"
     private val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
         color = NativeColor.WHITE
-        textSize = 38f * context.resources.displayMetrics.scaledDensity
+        textSize = 42f * context.resources.displayMetrics.scaledDensity
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
-    private val metrics = paint.fontMetrics
-    private val contentWidth = paint.measureText(label).coerceAtLeast(1f)
-    private val contentHeight = (metrics.descent - metrics.ascent).coerceAtLeast(1f)
+    private val textBounds = android.graphics.Rect().also {
+        paint.getTextBounds(label, 0, label.length, it)
+    }
 
     override fun draw(canvas: NativeCanvas) {
         val b = bounds
-        if (b.width() <= 0 || b.height() <= 0) return
+        if (b.width() <= 0 || b.height() <= 0 || textBounds.isEmpty) return
+
+        val scale = minOf(
+            b.width().toFloat() / textBounds.width(),
+            b.height().toFloat() / textBounds.height(),
+        )
+        val drawnWidth = textBounds.width() * scale
+        val drawnHeight = textBounds.height() * scale
+        val left = b.left + (b.width() - drawnWidth) * .5f - textBounds.left * scale
+        val baseline = b.top + (b.height() - drawnHeight) * .5f - textBounds.top * scale
+
         canvas.save()
-        canvas.translate(b.left.toFloat(), b.top.toFloat())
-        canvas.scale(b.width() / contentWidth, b.height() / contentHeight)
-        canvas.drawText(label, 0f, -metrics.ascent, paint)
+        canvas.translate(left, baseline)
+        canvas.scale(scale, scale)
+        canvas.drawText(label, 0f, 0f, paint)
         canvas.restore()
     }
 
