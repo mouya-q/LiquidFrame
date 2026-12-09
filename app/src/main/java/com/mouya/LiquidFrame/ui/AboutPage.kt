@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -291,12 +293,25 @@ private fun AboutHero(
             },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(
-                painter = painterResource(R.mipmap.ic_liquidframe),
-                contentDescription = "LiquidFrame",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(112.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(112.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF7064C8), Color(0xFFAE73BD)),
+                        ),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_liquidframe_foreground),
+                    contentDescription = "LiquidFrame",
+                    contentScale = ContentScale.Fit,
+                    colorFilter = ColorFilter.tint(Color.White),
+                    modifier = Modifier.fillMaxSize().padding(14.dp),
+                )
+            }
             Spacer(Modifier.height(14.dp))
             GradientWordmark(dark, preset, colorStage, animationTime)
             Spacer(Modifier.height(8.dp))

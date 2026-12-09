@@ -10,7 +10,7 @@
 
 [简体中文](README_CN.md)
 
-LiquidFrame is an LSPosed module that replaces the watermark on supported Xiaomi Camera output paths with a liquid-glass capsule. The repository also includes a standalone app for previewing the material.
+LiquidFrame is an LSPosed module that replaces the watermark on supported Xiaomi Camera output paths with a liquid-glass capsule. Its companion app provides material preview and settings.
 
 This project is not affiliated with or endorsed by Xiaomi, Leica or Apple.
 
