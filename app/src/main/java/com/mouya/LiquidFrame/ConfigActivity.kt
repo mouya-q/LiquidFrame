@@ -20,6 +20,7 @@ import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -56,6 +57,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -112,7 +114,7 @@ import com.mouya.LiquidFrame.ui.AboutPage
 import com.mouya.LiquidFrame.ui.GlassBottomBar
 import com.mouya.LiquidFrame.ui.GlassSettingsTabRow
 import com.mouya.LiquidFrame.ui.GlassSettingCategoryTabRow
-import com.mouya.LiquidFrame.ui.HomeLogPanel
+import com.mouya.LiquidFrame.ui.RuntimeLogPanel
 import com.mouya.LiquidFrame.ui.DockContentClearance
 import com.mouya.LiquidFrame.ui.DockHostHeight
 import com.mouya.LiquidFrame.ui.GlassCard
@@ -348,9 +350,13 @@ class ConfigActivity : ComponentActivity() {
             deviceModel = details.deviceModel
         }
         val homeScroll = rememberScrollState()
+        val diagnosticsScroll = rememberScrollState()
         val settingsScroll = rememberScrollState()
 
         var currentPage by remember { mutableStateOf(LiquidPage.Home) }
+        BackHandler(enabled = currentPage == LiquidPage.Diagnostics) {
+            currentPage = LiquidPage.Home
+        }
         var settingsTab by remember { mutableIntStateOf(0) }
         var materialCategory by remember { mutableIntStateOf(0) }
         var capsuleCategory by remember { mutableIntStateOf(0) }
@@ -946,11 +952,66 @@ class ConfigActivity : ComponentActivity() {
                                 )
                             }
 
-                            SettingSection("运行日志") {
-                                HomeLogPanel()
+                            GlassCard {
+                                SettingRow(
+                                    title = "日志",
+                                    subtitle = "查看运行记录与维护工具",
+                                    trailing = {
+                                        Icon(
+                                            Icons.Outlined.ChevronRight,
+                                            contentDescription = null,
+                                            tint = textSecondary(),
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    },
+                                    onClick = { currentPage = LiquidPage.Diagnostics },
+                                )
                             }
 
-                                SettingSection("维护与诊断", collapsible = true, initiallyExpanded = false) {
+                                
+                        }
+
+
+                        LiquidPage.Diagnostics -> Column(
+                            modifier = Modifier
+                                .widthIn(max = 760.dp)
+                                .fillMaxWidth()
+                                .fillMaxHeight()
+                                .verticalScroll(diagnosticsScroll)
+                                .padding(
+                                    PaddingValues(
+                                        start = 18.dp,
+                                        end = 18.dp,
+                                        top = paddingValues.calculateTopPadding() + 18.dp,
+                                        bottom = 24.dp + DockContentClearance,
+                                    ),
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                IconButton(onClick = { currentPage = LiquidPage.Home }) {
+                                    Icon(
+                                        Icons.Outlined.ArrowBack,
+                                        contentDescription = "返回",
+                                        tint = textPrimary(),
+                                    )
+                                }
+                                WorkspaceHeader(
+                                    title = "日志",
+                                    subtitle = "运行记录与维护工具",
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+
+                            SettingSection("运行日志") {
+                                RuntimeLogPanel()
+                            }
+
+                            SettingSection("维护与诊断") {
                                     SettingRow(
                                         title = "恢复全部默认值",
                                         subtitle = "重置模块开关、材质参数与胶囊布局",
@@ -1284,6 +1345,11 @@ class ConfigActivity : ComponentActivity() {
                         LiquidPage.About -> AboutPage(
                             versionName = BuildConfig.VERSION_NAME,
                             versionCode = BuildConfig.VERSION_CODE,
+                            deviceModel = deviceModel,
+                            systemVersion = systemVersion,
+                            androidVersion = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                            cameraVersion = cameraVersion,
+                            xposedVersion = xposedVersion,
                             modifier = Modifier.fillMaxSize(),
                         )
                      }
@@ -1296,24 +1362,29 @@ class ConfigActivity : ComponentActivity() {
     }
 
     private fun restartCamera() {
-        val restart = Intent("com.mouya.LiquidFrame.ACTION_RESTART_CAMERA")
-            .setPackage("com.android.camera")
-        try {
-            sendBroadcast(restart)
-        } catch (t: Exception) {
-            Log.w(TAG, "restart broadcast failed: " + t.javaClass.simpleName)
+        val targets = listOf("com.android.camera", "com.miui.camera")
+            .filter { installedPackageVersion(it) != "未检测到" }
+
+        if (targets.isEmpty()) {
+            Toast.makeText(this, "未检测到小米相机", Toast.LENGTH_SHORT).show()
+            return
         }
-        for (pkg in arrayOf("com.android.camera", "com.miui.camera")) {
-            try {
-                packageManager.getApplicationInfo(pkg, 0)
-                packageManager.javaClass
-                    .getMethod("forceStopPackage", String::class.java)
-                    .invoke(packageManager, pkg)
-            } catch (t: Exception) {
-                Log.w(TAG, "forceStopPackage $pkg failed: " + t.javaClass.simpleName)
-            }
+
+        val sent = targets.filter { pkg ->
+            runCatching {
+                sendBroadcast(
+                    Intent("com.mouya.LiquidFrame.ACTION_RESTART_CAMERA")
+                        .setPackage(pkg),
+                )
+                true
+            }.getOrDefault(false)
         }
-        Toast.makeText(this, "已发送相机重启请求", Toast.LENGTH_SHORT).show()
+
+        Toast.makeText(
+            this,
+            if (sent.isNotEmpty()) "已发送相机重启请求" else "相机重启请求发送失败",
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     private fun replaceDisplayedPreview(bitmap: Bitmap) {

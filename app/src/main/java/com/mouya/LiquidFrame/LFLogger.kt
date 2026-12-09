@@ -68,9 +68,7 @@ object LFLogger {
 
     fun readTail(n: Int = 200): List<String> {
         val count = n.coerceIn(1, 2_000)
-        // logcat is the only channel that survives process boundaries:
-        // SELinux blocks untrusted_app from writing /data/local/tmp, so the
-        // hook process records to logcat and this UI process dumps it via root.
+        // Hook logs are read back from logcat.
         val cutoff = clearedAt
         val fromLogcat = runSuCapture("logcat -d -s $TAG")
             .lineSequence()

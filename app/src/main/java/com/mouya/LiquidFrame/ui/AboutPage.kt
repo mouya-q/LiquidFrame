@@ -83,6 +83,11 @@ private const val ANIMATION_FRAME_NANOS = 1_000_000_000L / 60L
 fun AboutPage(
     versionName: String,
     versionCode: Int,
+    deviceModel: String,
+    systemVersion: String,
+    androidVersion: String,
+    cameraVersion: String,
+    xposedVersion: String,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -98,20 +103,18 @@ fun AboutPage(
     val wordmarkFadeDistance = heroHeightPx * WORDMARK_FADE_DISTANCE_FRACTION
     val scrollOffset = scrollState.value.toFloat()
     val reachedListEnd = !scrollState.canScrollForward && scrollState.maxValue > 0
-    val backgroundAlpha = if (reachedListEnd) 0f else 1f -
-        (scrollOffset / backgroundFadeDistance).coerceIn(0f, 1f)
+    val backgroundAlpha = if (reachedListEnd) 0f else
+        1f - (scrollOffset / backgroundFadeDistance).coerceIn(0f, 1f)
     val wordmarkProgress = if (reachedListEnd) 1f else
         ((scrollOffset - wordmarkFadeStart) / wordmarkFadeDistance).coerceIn(0f, 1f)
     val wordmarkAlpha = 1f - wordmarkProgress
     val wordmarkScale = 1f - wordmarkProgress * WORDMARK_FADE_SHRINK
-    val cardProgress = ((scrollOffset - heroHeightPx * 0.58f) / with(density) { 360.dp.toPx() })
-        .coerceIn(0f, 1f)
-    val cardAlpha = (if (dark) 0.70f else 0.66f) +
-        ((if (dark) 0.92f else 0.90f) - (if (dark) 0.70f else 0.66f)) * cardProgress
 
     val preset = remember(isPad, dark) { miuixOs3Preset(isPad, dark) }
     val colorStage = rememberMiuixColorStage(preset)
-    val animationClock = rememberAboutAnimationClock(playing = backgroundAlpha > 0f && Build.VERSION.SDK_INT >= 33)
+    val animationClock = rememberAboutAnimationClock(
+        playing = backgroundAlpha > 0f && Build.VERSION.SDK_INT >= 33,
+    )
     val pageBackdrop = rememberLayerBackdrop()
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -131,43 +134,62 @@ fun AboutPage(
                     .fillMaxHeight()
                     .align(Alignment.TopCenter)
                     .verticalScroll(scrollState)
-                    .padding(start = 18.dp, end = 18.dp, bottom = 24.dp + DockContentClearance),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp + DockContentClearance),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Spacer(Modifier.height(heroHeight + 8.dp))
+                AboutHero(
+                    dark = dark,
+                    preset = preset,
+                    colorStageState = colorStage,
+                    animationClock = animationClock,
+                    logoAlpha = wordmarkAlpha,
+                    logoScale = wordmarkScale,
+                    versionName = versionName,
+                    versionCode = versionCode,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(heroHeight),
+                )
 
-                SettingSection("开发者", surfaceAlpha = cardAlpha, softBlur = true) {
+                GlassCard {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mouya-q")))
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mouya-q")),
+                                    )
+                                }
                             }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Box(
+                        Image(
+                            painter = painterResource(R.drawable.developer_avatar),
+                            contentDescription = "mouya-q",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(56.dp)
+                                .size(58.dp)
                                 .clip(CircleShape)
-                                .background(if (dark) Color(0xFF34343A) else Color(0xFFE8E8ED))
                                 .border(2.dp, Color.White.copy(alpha = 0.68f), CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.developer_avatar),
-                                contentDescription = "mouya-q GitHub 头像",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clip(CircleShape),
-                            )
-                        }
+                        )
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
-                            Text("mouya-q", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = textPrimary())
-                            Text("GitHub · @mouya-q", fontSize = 14.sp, color = textSecondary())
+                            Text(
+                                "mouya-q",
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = textPrimary(),
+                            )
+                            Text(
+                                "github.com/mouya-q",
+                                fontSize = 14.sp,
+                                color = textSecondary(),
+                            )
                         }
                         Icon(
                             Icons.Outlined.ChevronRight,
@@ -178,48 +200,41 @@ fun AboutPage(
                     }
                 }
 
-                SettingSection("项目", surfaceAlpha = cardAlpha, softBlur = true) {
-                    SettingRow(
-                        title = "GitHub 仓库",
-                        subtitle = "https://github.com/mouya-q/LiquidFrame",
-                        trailing = {
-                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
-                        },
-                        onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mouya-q/LiquidFrame")))
-                        },
-                    )
-                }
-
-                SettingSection("关于", surfaceAlpha = cardAlpha, softBlur = true) {
-                    SettingRow(
-                        title = "模块说明",
-                        subtitle = "LiquidFrame 为小米相机水印添加液态玻璃效果",
-                    )
+                GlassCard {
+                    AboutInfoRow(deviceModel, "设备型号")
                     SettingDivider()
-                    SettingRow(
-                        title = "技术栈",
-                        subtitle = "Xposed · Compose · RuntimeShader",
-                    )
+                    AboutInfoRow(androidVersion, "Android 版本")
+                    SettingDivider()
+                    AboutInfoRow(systemVersion, "HyperOS 版本")
+                    SettingDivider()
+                    AboutInfoRow(cameraVersion, "相机版本")
+                    SettingDivider()
+                    AboutInfoRow(xposedVersion, "LSPosed 管理器")
                 }
-
             }
-
-            AboutHero(
-                dark = dark,
-                preset = preset,
-                colorStageState = colorStage,
-                animationClock = animationClock,
-                logoAlpha = wordmarkAlpha,
-                logoScale = wordmarkScale,
-                versionName = versionName,
-                versionCode = versionCode,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .height(heroHeight)
-                    .padding(horizontal = 18.dp),
-            )
         }
+    }
+}
+
+@Composable
+private fun AboutInfoRow(value: String, label: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            value.ifBlank { "未检测到" },
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            color = textPrimary(),
+        )
+        Text(
+            label,
+            fontSize = 13.sp,
+            color = textSecondary(),
+        )
     }
 }
 
@@ -276,13 +291,20 @@ private fun AboutHero(
             },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Image(
+                painter = painterResource(R.mipmap.ic_liquidframe),
+                contentDescription = "LiquidFrame",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(112.dp),
+            )
+            Spacer(Modifier.height(14.dp))
             GradientWordmark(dark, preset, colorStage, animationTime)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 "$versionName ($versionCode)",
-                fontSize = 13.sp,
-                color = if (dark) Color.White.copy(alpha = 0.75f)
-                else Color(0xFF111113).copy(alpha = 0.75f),
+                fontSize = 14.sp,
+                color = if (dark) Color.White.copy(alpha = 0.78f)
+                else Color(0xFF111113).copy(alpha = 0.78f),
             )
         }
     }
@@ -312,7 +334,7 @@ private fun rememberAboutAnimationClock(playing: Boolean): AboutAnimationClock {
     return clock
 }
 
-// OS3 presets and animation timing follow Miuix's BgEffectConfig/BgEffectBackground.
+// HyperOS 3 gradient presets.
 private data class MiuixOs3Preset(
     val points: FloatArray,
     val colors1: FloatArray,
@@ -377,7 +399,6 @@ private fun miuixOs3Preset(isPad: Boolean, dark: Boolean): MiuixOs3Preset = when
 
 @Composable
 private fun rememberMiuixColorStage(preset: MiuixOs3Preset): State<Float> {
-    // Miuix keeps the stage clock when the active light/dark preset changes.
     val stage = remember { Animatable(0f) }
     LaunchedEffect(preset) {
         val animatesColors = preset.colors1 !== preset.colors2 || preset.colors2 !== preset.colors3

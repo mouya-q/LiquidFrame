@@ -531,8 +531,7 @@ fun SettingDropdownRow(
     options: List<Pair<String, String>>,
     onSelected: (String) -> Unit,
 ) {
-    // Miuix renders the panel and its spring; this row only maps the value/label pairs
-    // onto the index-based API it expects.
+    // Keep the selected value paired with its display label.
     val values = remember(options) { options.map { it.first } }
     val labels = remember(options) { options.map { it.second } }
     key(selected) {

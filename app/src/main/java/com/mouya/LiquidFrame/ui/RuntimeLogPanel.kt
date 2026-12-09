@@ -38,7 +38,7 @@ import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 @Composable
-fun HomeLogPanel() {
+fun RuntimeLogPanel() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val logScroll = rememberScrollState()
