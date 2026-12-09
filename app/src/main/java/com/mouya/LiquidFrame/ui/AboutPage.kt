@@ -8,10 +8,15 @@ import android.graphics.Canvas as NativeCanvas
 import android.graphics.Color as NativeColor
 import android.graphics.ColorFilter as NativeColorFilter
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable as NativeDrawable
+import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.net.Uri
 import android.graphics.Paint as NativePaint
 import android.graphics.RuntimeShader
@@ -20,12 +25,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,7 +60,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -278,68 +280,113 @@ private fun AboutHero(
     versionCode: Int,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
+    AndroidView(
+        factory = { BrandHeaderView(it) },
+        update = { it.configure(dark, "$versionName ($versionCode)") },
+        modifier = modifier.graphicsLayer {
+            alpha = logoAlpha
+            scaleX = logoScale
+            scaleY = logoScale
+        },
+    )
+}
 
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Column(
-            modifier = Modifier.graphicsLayer {
-                alpha = logoAlpha
-                scaleX = logoScale
-                scaleY = logoScale
-            },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(112.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF7064C8), Color(0xFFAE73BD)),
-                        ),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                AndroidView(
-                    factory = { ctx ->
-                        BrandBlendImageView(ctx).apply {
-                            setBlendDrawable(
-                                ctx.getDrawable(R.drawable.ic_liquidframe_foreground)!!.mutate().apply {
-                                    setTint(NativeColor.WHITE)
-                                },
-                                dark,
-                            )
-                        }
-                    },
-                    update = { view -> view.setThemeDark(dark) },
-                    modifier = Modifier.fillMaxSize().padding(14.dp),
-                )
+private class BrandHeaderView(context: Context) : FrameLayout(context) {
+    private val logo = BrandBlendImageView(context)
+    private val wordmark = BrandBlendImageView(context)
+    private val version = TextView(context).apply {
+        gravity = Gravity.CENTER
+        textSize = 14f
+        typeface = Typeface.create(typeface, Typeface.BOLD)
+        includeFontPadding = false
+    }
+
+    private val content = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        clipChildren = false
+        clipToPadding = false
+
+        val iconTile = FrameLayout(context).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF7064C8.toInt(), 0xFFAE73BD.toInt()),
+            ).apply {
+                cornerRadius = dp(28f)
             }
-
-            Spacer(Modifier.height(14.dp))
-
-            AndroidView(
-                factory = { ctx ->
-                    BrandBlendImageView(ctx).apply {
-                        setBlendDrawable(BrandWordmarkDrawable(ctx), dark)
-                    }
-                },
-                update = { view -> view.setThemeDark(dark) },
-                modifier = Modifier
-                    .widthIn(max = 280.dp)
-                    .fillMaxWidth(0.78f)
-                    .height(52.dp),
-            )
-
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "$versionName ($versionCode)",
-                fontSize = 14.sp,
-                color = if (dark) Color.White.copy(alpha = 0.78f)
-                else Color(0xFF111113).copy(alpha = 0.78f),
+            clipToOutline = true
+            addView(
+                logo,
+                LayoutParams(dp(84f), dp(84f), Gravity.CENTER),
             )
         }
+        addView(iconTile, LinearLayout.LayoutParams(dp(112f), dp(112f)))
+
+        val availableWidth = (resources.displayMetrics.widthPixels / resources.displayMetrics.density - dp(36f))
+        val wordmarkWidth = minOf(dp(280f), (availableWidth * .78f).toInt())
+        addView(
+            wordmark,
+            LinearLayout.LayoutParams(wordmarkWidth, dp(52f)).apply {
+                topMargin = dp(14f)
+            },
+        )
+        addView(
+            version,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(18f)
+            },
+        )
     }
+
+    init {
+        alpha = .85f
+        clipChildren = false
+        clipToPadding = false
+        addView(
+            content,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ),
+        )
+
+        logo.setBlendDrawable(
+            context.getDrawable(R.drawable.ic_liquidframe_foreground)!!.mutate().apply {
+                setTint(NativeColor.WHITE)
+            },
+            false,
+        )
+        wordmark.setBlendDrawable(BrandWordmarkDrawable(context), false)
+    }
+
+    fun configure(dark: Boolean, versionText: String) {
+        enableRootBlur()
+        logo.setThemeDark(dark)
+        wordmark.setThemeDark(dark)
+        version.text = versionText
+        version.setTextColor(
+            if (dark) NativeColor.argb(198, 255, 255, 255)
+            else NativeColor.argb(198, 17, 17, 19),
+        )
+    }
+
+    private fun enableRootBlur() {
+        runCatching {
+            View::class.java.getMethod("setMiBackgroundBlurMode", Int::class.javaPrimitiveType)
+                .invoke(this, 1)
+            View::class.java.getMethod("setMiBackgroundBlurRadius", Int::class.javaPrimitiveType)
+                .invoke(this, dp(50f))
+            View::class.java.getMethod("setMiViewBlurMode", Int::class.javaPrimitiveType)
+                .invoke(this, 0)
+        }
+    }
+
+    private fun dp(value: Float): Int =
+        (value * resources.displayMetrics.density + .5f).toInt()
 }
 
 private class BrandBlendImageView(context: Context) : ImageView(context) {
@@ -347,7 +394,6 @@ private class BrandBlendImageView(context: Context) : ImageView(context) {
 
     init {
         scaleType = ScaleType.FIT_CENTER
-        alpha = 0.85f
     }
 
     fun setBlendDrawable(drawable: NativeDrawable, dark: Boolean) {
@@ -379,7 +425,6 @@ private class BrandBlendImageView(context: Context) : ImageView(context) {
             intArrayOf(0xCC4A4A4A.toInt(), 0xFF4F4F4F.toInt(), 0xFF1AF200.toInt())
         }
         val modes = intArrayOf(if (darkTheme) 18 else 19, 100, 106)
-
         val applied = runCatching {
             View::class.java.getMethod("setMiViewBlurMode", Int::class.javaPrimitiveType)
                 .invoke(this, 3)
