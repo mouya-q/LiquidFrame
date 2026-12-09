@@ -147,6 +147,7 @@ fun AboutPage(
             ) {
                 AboutHero(
                     dark = dark,
+                    animationTime = animationClock.time,
                     logoAlpha = wordmarkAlpha,
                     logoScale = wordmarkScale,
                     versionName = versionName,
@@ -276,6 +277,7 @@ private fun AboutBackground(
 @Composable
 private fun AboutHero(
     dark: Boolean,
+    animationTime: Float,
     logoAlpha: Float,
     logoScale: Float,
     versionName: String,
@@ -284,7 +286,7 @@ private fun AboutHero(
 ) {
     AndroidView(
         factory = { BrandHeaderView(it) },
-        update = { it.configure(dark, "$versionName ($versionCode)") },
+        update = { it.configure(dark, "$versionName ($versionCode)", animationTime) },
         modifier = modifier.graphicsLayer {
             alpha = logoAlpha
             scaleX = logoScale
@@ -368,7 +370,7 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
         wordmark.setBlendDrawable(BrandWordmarkDrawable(context), false)
     }
 
-    fun configure(dark: Boolean, versionText: String) {
+    fun configure(dark: Boolean, versionText: String, animationTime: Float) {
         if (!rootBlurReady) {
             enableRootBlur()
             rootBlurReady = true
@@ -383,6 +385,8 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
             if (dark) NativeColor.argb(198, 255, 255, 255)
             else NativeColor.argb(198, 17, 17, 19),
         )
+        logo.refreshBlendFrame(animationTime)
+        wordmark.refreshBlendFrame(animationTime)
     }
 
     private fun enableRootBlur() {
@@ -402,6 +406,7 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
 
 private class BrandBlendImageView(context: Context) : ImageView(context) {
     private var darkTheme = false
+    private var lastBlendFrame = -1f
 
     init {
         scaleType = ScaleType.FIT_CENTER
@@ -417,6 +422,13 @@ private class BrandBlendImageView(context: Context) : ImageView(context) {
         if (darkTheme == dark) return
         darkTheme = dark
         applyBlend()
+    }
+
+    fun refreshBlendFrame(frame: Float) {
+        if (frame == lastBlendFrame) return
+        lastBlendFrame = frame
+        background?.invalidateSelf()
+        invalidate()
     }
 
     override fun onAttachedToWindow() {
