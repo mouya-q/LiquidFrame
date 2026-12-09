@@ -8,7 +8,6 @@ import android.graphics.Canvas as NativeCanvas
 import android.graphics.Color as NativeColor
 import android.graphics.ColorFilter as NativeColorFilter
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable as NativeDrawable
 import android.view.Gravity
