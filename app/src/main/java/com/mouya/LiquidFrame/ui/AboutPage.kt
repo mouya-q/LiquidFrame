@@ -136,7 +136,7 @@ fun AboutPage(
                     .fillMaxHeight()
                     .align(Alignment.TopCenter)
                     .verticalScroll(scrollState)
-                    .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp + DockContentClearance),
+                    .padding(start = 18.dp, end = 18.dp, top = 136.dp, bottom = 24.dp + DockContentClearance),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 AboutHero(
