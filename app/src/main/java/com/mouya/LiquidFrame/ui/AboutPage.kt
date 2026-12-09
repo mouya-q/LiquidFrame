@@ -322,7 +322,7 @@ private class BrandHeaderView(context: Context) : FrameLayout(context) {
             clipToOutline = true
             addView(
                 logo,
-                LayoutParams(dp(84f), dp(84f), Gravity.CENTER),
+                LayoutParams(dp(112f), dp(112f), Gravity.CENTER),
             )
         }
         addView(iconTile, LinearLayout.LayoutParams(dp(112f), dp(112f)))
