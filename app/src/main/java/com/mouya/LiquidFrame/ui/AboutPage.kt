@@ -428,6 +428,7 @@ private class BrandBlendImageView(context: Context) : ImageView(context) {
         if (frame == lastBlendFrame) return
         lastBlendFrame = frame
         background?.invalidateSelf()
+        applyBlend()
         invalidate()
     }
 
