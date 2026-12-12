@@ -46,6 +46,7 @@ class LiquidFrameHook : IXposedHookLoadPackage {
             null
         }
         app?.let { ctx ->
+            HyperLightSfgSync.start(ctx)
             try {
                 ctx.registerReceiver(
                     object : BroadcastReceiver() {
