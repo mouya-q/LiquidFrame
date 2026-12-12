@@ -170,6 +170,18 @@ object HyperLightSfgSync {
             _state.value = State(status = Status.Checking, message = "未连接")
         }
         oldHandler?.post {
+            val identity = Bundle().apply {
+                putString("client_package", BuildConfig.APPLICATION_ID)
+                putString("client_name", "LiquidFrame")
+                putString("client_version", BuildConfig.VERSION_NAME)
+                putString("client_process", runCatching {
+                    if (Build.VERSION.SDK_INT >= 28) android.app.Application.getProcessName()
+                    else oldContext?.packageName.orEmpty()
+                }.getOrDefault(oldContext?.packageName.orEmpty()))
+            }
+            runCatching {
+                oldContext?.contentResolver?.call(callUri, "unregister_client", null, identity)
+            }
             oldObserver?.let { active ->
                 runCatching { oldContext?.contentResolver?.unregisterContentObserver(active) }
             }
@@ -263,7 +275,7 @@ object HyperLightSfgSync {
         val context = appContext ?: return
         try {
             val extras = Bundle().apply {
-                putString("client_package", context.packageName)
+                putString("client_package", BuildConfig.APPLICATION_ID)
                 putString("client_name", "LiquidFrame")
                 putString("client_version", BuildConfig.VERSION_NAME)
                 putString("client_process", runCatching {
