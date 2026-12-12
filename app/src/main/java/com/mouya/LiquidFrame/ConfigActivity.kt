@@ -630,6 +630,95 @@ class ConfigActivity : ComponentActivity() {
             presetLabel = "Softglass"
         }
 
+        @Composable
+        fun DiagnosticsContent(topPadding: androidx.compose.ui.unit.Dp) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .verticalScroll(diagnosticsScroll)
+                    .padding(
+                        PaddingValues(
+                            start = 18.dp,
+                            end = 18.dp,
+                            top = topPadding + 12.dp,
+                            bottom = 24.dp + DockContentClearance,
+                        ),
+                    ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                SettingSection("运行日志") {
+                    RuntimeLogPanel()
+                }
+
+                SettingSection("维护与诊断") {
+                    SettingRow(
+                        title = "恢复全部默认值",
+                        subtitle = "重置模块开关、材质参数与胶囊布局",
+                        trailing = {
+                            Icon(Icons.Outlined.Refresh, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
+                        },
+                        onClick = { resetDefaultsDialog = true },
+                    )
+                    SettingDivider()
+                    SettingRow(
+                        title = "清除持久化配置",
+                        subtitle = "删除 Root 配置文件与自定义预设，此操作不可撤销",
+                        trailing = {
+                            Text("清除", color = LiquidColors.error, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        },
+                        onClick = { clearConfigDialog = true },
+                    )
+                    SettingDivider()
+                    SettingRow(
+                        title = "复制完整诊断信息",
+                        subtitle = "包含版本、配置值与当前写入状态",
+                        trailing = {
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
+                        },
+                        onClick = {
+                            val diagnostic = buildString {
+                                appendLine("LiquidFrame Diagnostic Log")
+                                appendLine("Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                                appendLine("HyperLight SFG: ${hyperLightState.message}")
+                                appendLine("写入状态: $writeStatus")
+                                appendLine()
+                                appendLine("--- 材质 ---")
+                                appendLine("enabled=$enabled")
+                                appendLine("hyperLightSfgEnabled=$hyperLightSfgEnabled")
+                                appendLine("adaptive=$adaptive")
+                                appendLine("preserveContent=$preserveContent")
+                                appendLine("band=$band")
+                                appendLine("amount=$amount")
+                                appendLine("blur=$blur")
+                                appendLine("lift=$lift")
+                                appendLine("tint=$tint")
+                                appendLine("rim=$rim")
+                                appendLine("angle=$angle")
+                                appendLine("depth=$depth")
+                                appendLine("dispersion=$dispersion")
+                                appendLine("--- 胶囊 ---")
+                                appendLine("capsuleEnabled=$capsuleEnabled")
+                                appendLine("capsulePos=$capsulePos")
+                                appendLine("capsuleModel=${if (capsuleModelEnabled) capsuleModel else "(disabled)"}")
+                                appendLine("capsuleDatetime=$capsuleShowDatetime")
+                                appendLine("capsuleExif=$capsuleShowExif")
+                                appendLine("capsuleGps=$capsuleShowGps")
+                                appendLine("capsuleLogo=$capsuleShowLogo")
+                                appendLine("capsuleLogoPreset=$capsuleLogoPreset")
+                                appendLine("capsuleLogoPosition=$capsuleLogoPosition")
+                                appendLine("capsuleScale=$capsuleScale")
+                            }
+                            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("LiquidFrame Diagnostic", diagnostic))
+                            Toast.makeText(context, "诊断信息已复制", Toast.LENGTH_SHORT).show()
+                        },
+                    )
+                }
+            }
+        }
+
         Box(Modifier.fillMaxSize()) {
             LiquidBackdropProvider(
                 Modifier.fillMaxSize(),
@@ -989,106 +1078,7 @@ class ConfigActivity : ComponentActivity() {
                         }
 
 
-                        LiquidPage.Diagnostics -> Column(
-                            modifier = Modifier
-                                .widthIn(max = 760.dp)
-                                .fillMaxWidth()
-                                .fillMaxHeight()
-                                .verticalScroll(diagnosticsScroll)
-                                .padding(
-                                    PaddingValues(
-                                        start = 18.dp,
-                                        end = 18.dp,
-                                        top = paddingValues.calculateTopPadding() + 18.dp,
-                                        bottom = 24.dp + DockContentClearance,
-                                    ),
-                                ),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                IconButton(onClick = { currentPage = LiquidPage.Home }) {
-                                    Icon(
-                                        Icons.Outlined.ArrowBack,
-                                        contentDescription = "返回",
-                                        tint = textPrimary(),
-                                    )
-                                }
-                                WorkspaceHeader(
-                                    title = "日志",
-                                    subtitle = "运行记录与维护工具",
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-
-                            SettingSection("运行日志") {
-                                RuntimeLogPanel()
-                            }
-
-                            SettingSection("维护与诊断") {
-                                    SettingRow(
-                                        title = "恢复全部默认值",
-                                        subtitle = "重置模块开关、材质参数与胶囊布局",
-                                        trailing = {
-                                            Icon(Icons.Outlined.Refresh, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
-                                        },
-                                        onClick = { resetDefaultsDialog = true },
-                                    )
-                                    SettingDivider()
-                                    SettingRow(
-                                        title = "清除持久化配置",
-                                        subtitle = "删除 Root 配置文件与自定义预设，此操作不可撤销",
-                                        trailing = { Text("清除", color = LiquidColors.error, fontSize = 14.sp, fontWeight = FontWeight.Medium) },
-                                        onClick = { clearConfigDialog = true },
-                                    )
-                                    SettingDivider()
-                                    SettingRow(
-                                        title = "复制完整诊断信息",
-                                        subtitle = "包含版本、配置值与当前写入状态",
-                                        trailing = {
-                                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, tint = LiquidColors.blue, modifier = Modifier.size(20.dp))
-                                        },
-                                        onClick = {
-                                            val diagnostic = buildString {
-                                                appendLine("LiquidFrame Diagnostic Log")
-                                                appendLine("Version: " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")")
-                                                appendLine("写入状态: " + writeStatus)
-                                                appendLine()
-                                                appendLine("--- 材质 ---")
-                                                appendLine("enabled=" + enabled)
-                                                appendLine("adaptive=" + adaptive)
-                                                appendLine("preserveContent=" + preserveContent)
-                                                appendLine("band=" + band)
-                                                appendLine("amount=" + amount)
-                                                appendLine("blur=" + blur)
-                                                appendLine("lift=" + lift)
-                                                appendLine("tint=" + tint)
-                                                appendLine("rim=" + rim)
-                                                appendLine("angle=" + angle)
-                                                appendLine("depth=" + depth)
-                                                appendLine("dispersion=" + dispersion)
-                                                appendLine("--- 胶囊 ---")
-                                                appendLine("capsuleEnabled=" + capsuleEnabled)
-                                                appendLine("capsulePos=" + capsulePos)
-                                                appendLine("capsuleModel=" + if (capsuleModelEnabled) capsuleModel else "(disabled)")
-                                                appendLine("capsuleDatetime=" + capsuleShowDatetime)
-                                                appendLine("capsuleExif=" + capsuleShowExif)
-                                                appendLine("capsuleGps=" + capsuleShowGps)
-                                                appendLine("capsuleLogo=" + capsuleShowLogo)
-                                                appendLine("capsuleLogoPreset=" + capsuleLogoPreset)
-                                                appendLine("capsuleLogoPosition=" + capsuleLogoPosition)
-                                                appendLine("capsuleScale=" + capsuleScale)
-                                            }
-                                            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            clipboard.setPrimaryClip(ClipData.newPlainText("LiquidFrame Diagnostic", diagnostic))
-                                            Toast.makeText(context, "诊断信息已复制", Toast.LENGTH_SHORT).show()
-                                        },
-                                    )
-                                }
-                        }
+                        LiquidPage.Diagnostics -> Unit
 
                         LiquidPage.Settings -> {
                             Column(
