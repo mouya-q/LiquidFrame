@@ -43,7 +43,7 @@ fun PredictiveDetailLayer(
         snapshotFlow { progress.value }.collect { currentProgress(it) }
     }
 
-    PredictiveBackHandler(enabled = visible) { events ->
+    PredictiveBackHandler(enabled = visible && Build.VERSION.SDK_INT >= 34) { events ->
         var cancelled = false
         try {
             events.collect { event -> progress.snapTo(1f - event.progress) }
