@@ -75,7 +75,7 @@ object LiquidGlassOptics {
             .coerceIn(minBand, maxBand)
         val amount = (profile?.get(21)?.takeIf { it >= 0f } ?: band * amountFraction)
             .coerceIn(0f, band * 4f)
-        val blurRadius = blurFraction * band * ((profile?.blurPercent ?: 100) / 100f) * ((profile?.backgroundBlurPercent ?: 100) / 100f)
+        val blurRadius = blurFraction * band * ((profile?.blurPercent ?: 100) / 100f) * ((profile?.backgroundBlurPercent ?: 100) / 100f) * ((profile?.backgroundBlurPercent ?: 100) / 100f)
 
         val tone = measurePanelTone(pixels, width, panel)
         val preserveContent =
@@ -179,7 +179,7 @@ object LiquidGlassOptics {
             else (params.rimWidthFraction * band).coerceIn(0.5f, band)
         val rimBlur = (params.rimBlurFraction * band).coerceIn(0.35f, band)
         val reflectionScale = if (sfg != null) {
-            ((sfg[23] * sfg[24] * sfg[28]) / (1.2f * 1f * 1.4f)).coerceIn(0f, 3f)
+            ((sfg[22] / 800f) * sfg[23] * sfg[24] * sfg[28] / (1f * 1.2f * 1f * 1.4f)).coerceIn(0f, 3f)
         } else 1f
         val rimStrength = params.rimAlpha * reflectionScale * 255f
         val overallAlpha = sfg?.get(18)?.coerceIn(0f, 1f) ?: 1f
@@ -187,7 +187,7 @@ object LiquidGlassOptics {
         val surfaceAlpha = ((sfg?.get(14) ?: params.surfaceAlpha) * adapt * overallAlpha).coerceIn(0f, 1f)
         val interiorLift = (sfg?.get(10)?.times(255f) ?: params.interiorLift) * adapt
         val highlightGain = ((sfg?.get(23)?.div(1.2f) ?: params.highlightGain) / adapt).coerceIn(0.4f, 2.2f)
-        val saturation = sfg?.get(33) ?: params.vibrancy
+        val saturation = (sfg?.get(33) ?: params.vibrancy) * ((sfg?.get(5) ?: 1.4f) / 1.4f)
         val brightness = sfg?.get(6) ?: params.vibrancyBrightness
         val tintColor = if (sfg != null) {
             ((sfg[11].coerceIn(0f, 1f) * 255f).toInt() shl 16) or
@@ -284,6 +284,10 @@ object LiquidGlassOptics {
                     vibrancy(cr, cg, cb, saturation, brightness, channels)
                     cr = channels[0]; cg = channels[1]; cb = channels[2]
                 }
+                if (sfg != null) {
+                    applySfgToneCurve(cr, cg, cb, sfg, channels)
+                    cr = channels[0]; cg = channels[1]; cb = channels[2]
+                }
 
                 if (tintColor != 0xFFFFFFFF.toInt() && tintWeight > 0f) {
                     hueBlend(cr, cg, cb, tintColor, channels)
@@ -308,7 +312,7 @@ object LiquidGlassOptics {
                     val g2 = gaussianBand(-sd, rimWidth, rimBlur)
                     if (g2 > 0.001f) {
                         val dotDir = gradient[0] * highlightDirX + gradient[1] * highlightDirY
-                        val directional = abs(dotDir).pow(sfg?.get(31)?.coerceAtLeast(0.05f) ?: params.highlightFalloff)
+                        val directional = (abs(dotDir) * (sfg?.get(30)?.coerceIn(0f, 2f) ?: 1f)).coerceIn(0f, 1f).pow(sfg?.get(31)?.coerceAtLeast(0.05f) ?: params.highlightFalloff)
                         val rim = g2 * rimStrength *
                                 (lightAmbient + (1f - lightAmbient) * directional) *
                                 highlightGain
@@ -847,7 +851,7 @@ object LiquidGlassOptics {
                     val bandBand = gaussianBand(-sd, rimWidth, rimBlur)
                     if (bandBand > 0.001f) {
                         val dotDir = gradient[0] * highlightDirX + gradient[1] * highlightDirY
-                        val directional = kotlin.math.abs(dotDir).pow(sfg?.get(31)?.coerceAtLeast(0.05f) ?: params.highlightFalloff)
+                        val directional = (kotlin.math.abs(dotDir) * (sfg?.get(30)?.coerceIn(0f, 2f) ?: 1f)).coerceIn(0f, 1f).pow(sfg?.get(31)?.coerceAtLeast(0.05f) ?: params.highlightFalloff)
                         val rim = bandBand * rimStrength *
                                 (lightAmbient + (1f - lightAmbient) * directional) *
                                 highlightGain
@@ -965,6 +969,38 @@ object LiquidGlassOptics {
         val centre = -width * 0.5f
         val d = (outwardDistance - centre) / sigma
         return kotlin.math.exp(-0.5f * d * d)
+    }
+
+    private fun applySfgToneCurve(
+        red: Float,
+        green: Float,
+        blue: Float,
+        params: FloatArray,
+        out: FloatArray,
+    ) {
+        val luminance = (0.213f * red + 0.715f * green + 0.072f * blue) / 255f
+        val curveAmount = params[4].coerceIn(0f, 1f)
+        var r = red
+        var g = green
+        var b = blue
+        if (curveAmount > 0f) {
+            val mapped = (((params[0] * luminance + params[1]) * luminance + params[2]) *
+                luminance + params[3]).coerceIn(0f, 1f)
+            val target = lerp(luminance, mapped, curveAmount)
+            val scale = if (luminance > 0.0001f) target / luminance else 0f
+            r *= scale
+            g *= scale
+            b *= scale
+        }
+        val darker = (smoothStep(0.6f, 1f, luminance) * params[7]).coerceIn(0f, 1f)
+        if (darker > 0f) {
+            r = lerp(r, 20.08f, darker)
+            g = lerp(g, 7.26f, darker)
+            b = lerp(b, 23.66f, darker)
+        }
+        out[0] = r.coerceIn(0f, 255f)
+        out[1] = g.coerceIn(0f, 255f)
+        out[2] = b.coerceIn(0f, 255f)
     }
 
     private fun vibrancy(r: Float, g: Float, b: Float, saturation: Float, brightness: Float, out: FloatArray) {
