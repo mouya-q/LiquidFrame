@@ -1446,6 +1446,7 @@ class ConfigActivity : ComponentActivity() {
                             androidVersion = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                             cameraVersion = cameraVersion,
                             xposedVersion = xposedVersion,
+                            topContentPadding = paddingValues.calculateTopPadding() + 12.dp,
                             modifier = Modifier.fillMaxSize(),
                         )
                      }
