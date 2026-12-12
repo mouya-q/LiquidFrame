@@ -738,14 +738,14 @@ object LiquidGlassOptics {
             else (params.rimWidthFraction * band).coerceIn(0.5f, band)
         val rimBlur = (params.rimBlurFraction * band).coerceIn(0.35f, band)
         val reflectionScale = if (sfg != null) {
-            ((sfg[23] * sfg[24] * sfg[28]) / (1.2f * 1f * 1.4f)).coerceIn(0f, 3f)
+            ((sfg[22] / 800f) * sfg[23] * sfg[24] * sfg[28] / (1f * 1.2f * 1f * 1.4f)).coerceIn(0f, 3f)
         } else 1f
         val rimStrength = params.rimAlpha * reflectionScale * 255f
         val overallAlpha = sfg?.get(18)?.coerceIn(0f, 1f) ?: 1f
         val tintAlpha = ((sfg?.get(15) ?: params.tintAlpha) * adapt * overallAlpha).coerceIn(0f, 1f)
         val surfaceAlpha = ((sfg?.get(14) ?: params.surfaceAlpha) * adapt * overallAlpha).coerceIn(0f, 1f)
         val highlightGain = ((sfg?.get(23)?.div(1.2f) ?: params.highlightGain) / adapt).coerceIn(0.4f, 2.2f)
-        val saturation = sfg?.get(33) ?: params.vibrancy
+        val saturation = (sfg?.get(33) ?: params.vibrancy) * ((sfg?.get(5) ?: 1.4f) / 1.4f)
         val brightness = sfg?.get(6) ?: params.vibrancyBrightness
         val tintColor = if (sfg != null) {
             ((sfg[11].coerceIn(0f, 1f) * 255f).toInt() shl 16) or
@@ -829,6 +829,10 @@ object LiquidGlassOptics {
                 }
                 if (saturation != 1f || brightness != 0f) {
                     vibrancy(cr, cg, cb, saturation, brightness, channels)
+                    cr = channels[0]; cg = channels[1]; cb = channels[2]
+                }
+                if (sfg != null) {
+                    applySfgToneCurve(cr, cg, cb, sfg, channels)
                     cr = channels[0]; cg = channels[1]; cb = channels[2]
                 }
 
