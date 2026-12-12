@@ -860,7 +860,6 @@ class ConfigActivity : ComponentActivity() {
                                     text = "清除",
                                     onClick = {
                                         val ok = ConfigStore.clearPersistentData()
-                                        hyperLightSfgEnabled = false
                                         writeStatus = ConfigStore.lastWriteStatus()
                                         Toast.makeText(
                                             context,
