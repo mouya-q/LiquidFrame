@@ -365,7 +365,7 @@ class ConfigActivity : ComponentActivity() {
         val homeScroll = rememberScrollState()
         val diagnosticsScroll = rememberScrollState()
         val settingsScroll = rememberScrollState()
-        val scrollBehavior = remember { MiuixScrollBehavior() }
+        val scrollBehavior = MiuixScrollBehavior()
         val topBarBackdrop = rememberMiuixLayerBackdrop()
         val hyperLightState by HyperLightSfgSync.state.collectAsState()
 
