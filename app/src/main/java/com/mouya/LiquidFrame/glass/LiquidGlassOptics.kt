@@ -37,8 +37,8 @@ object LiquidGlassOptics {
             .coerceIn(minBand, maxBand)
         val displacement = (profile?.get(21)?.takeIf { it >= 0f } ?: band * amountFraction)
             .coerceIn(0f, band * 4f)
-        val blurScale = (profile?.blurPercent ?: 100) / 100f * ((profile?.backgroundBlurPercent ?: 100) / 100f)
-        val blurRadius = band * blurFraction * blurScale
+        val blurRadius = profile?.scaleBlurRadius(band * blurFraction)
+            ?: band * blurFraction
         return maxOf(band * CROP_PAD_FACTOR, displacement + band, blurRadius * 3f).toInt() + 2
     }
 
@@ -75,7 +75,8 @@ object LiquidGlassOptics {
             .coerceIn(minBand, maxBand)
         val amount = (profile?.get(21)?.takeIf { it >= 0f } ?: band * amountFraction)
             .coerceIn(0f, band * 4f)
-        val blurRadius = blurFraction * band * ((profile?.blurPercent ?: 100) / 100f) * ((profile?.backgroundBlurPercent ?: 100) / 100f) * ((profile?.backgroundBlurPercent ?: 100) / 100f)
+        val blurRadius = profile?.scaleBlurRadius(blurFraction * band)
+            ?: blurFraction * band
 
         val tone = measurePanelTone(pixels, width, panel)
         val preserveContent =
@@ -704,7 +705,8 @@ object LiquidGlassOptics {
             srcPanelH = height.toFloat()
         }
 
-        val blurRadius = blurFraction * band * ((profile?.blurPercent ?: 100) / 100f)
+        val blurRadius = profile?.scaleBlurRadius(blurFraction * band)
+            ?: blurFraction * band
         val blurred = if (blurRadius >= 0.5f) boxBlur(source, srcW, srcH, blurRadius) else source
 
         val pad = requiredPanelPaddingPx(panel, params)
