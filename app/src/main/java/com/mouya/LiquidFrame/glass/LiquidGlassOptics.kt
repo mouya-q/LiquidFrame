@@ -180,7 +180,8 @@ object LiquidGlassOptics {
         val rimWidth = (params.rimWidthFraction * band).coerceIn(0.5f, band)
         val rimBlur = (params.rimBlurFraction * band).coerceIn(0.35f, band)
         val reflectionScale = if (sfg != null) {
-            (sfg[23] * sfg[24] / (1.2f * 1f)).coerceIn(0f, 3f)
+            ((sfg[22] / 800f) * sfg[23] * sfg[24] * sfg[28] /
+                (1f * 1.2f * 1f * 1.4f)).coerceIn(0f, 3f)
         } else 1f
         val rimStrength = params.rimAlpha * reflectionScale * 255f
         val overallAlpha = sfg?.get(18)?.coerceIn(0f, 1f) ?: 1f
