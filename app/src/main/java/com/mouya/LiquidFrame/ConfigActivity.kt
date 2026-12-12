@@ -415,7 +415,7 @@ class ConfigActivity : ComponentActivity() {
         var depth by remember { mutableFloatStateOf(initial.depthEffect) }
 
         val currentPreviewSourceRevision = previewSourceRevision.intValue
-        LaunchedEffect(currentPreviewSourceRevision) {
+        LaunchedEffect(currentPreviewSourceRevision, hyperLightState.revision, hyperLightSfgEnabled, hyperLightState.status) {
             schedulePreview { bitmap ->
                 replaceDisplayedPreview(bitmap)
                 previewBitmap = bitmap
@@ -795,6 +795,7 @@ class ConfigActivity : ComponentActivity() {
                                     GlassSettingsTabRow(
                                         selectedIndex = settingsTab,
                                         onSelect = { settingsTab = it },
+                                        backdrop = topBackdrop,
                                     )
                                 }
                             },
@@ -1510,7 +1511,9 @@ class ConfigActivity : ComponentActivity() {
                 copy.recycle()
                 return@Runnable
             }
-            val params = ConfigStore.glassParams()
+            val params = ConfigStore.glassParams().copy(
+                hyperLightProfile = if (ConfigStore.hyperLightSfgEnabled()) HyperLightSfgSync.profile() else null,
+            )
             val settings = ConfigStore.snapshot().toMap()
             previewExecutor.execute {
 
