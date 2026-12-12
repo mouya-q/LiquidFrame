@@ -723,31 +723,90 @@ class ConfigActivity : ComponentActivity() {
             LiquidBackdropProvider(
                 Modifier.fillMaxSize(),
                 overlay = {
-                    Box(
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .height(DockHostHeight),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        GlassBottomBar(
-                            currentPage = currentPage,
-                            onPageSelected = { currentPage = it },
-                            modifier = Modifier.widthIn(max = 620.dp)
+                    if (!diagnosticsShown) {
+                        Box(
+                            modifier = Modifier.align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .padding(start = 24.dp, end = 24.dp, bottom = 5.dp),
-                        )
+                                .navigationBarsPadding()
+                                .height(DockHostHeight),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            GlassBottomBar(
+                                currentPage = currentPage,
+                                onPageSelected = { currentPage = it },
+                                modifier = Modifier.widthIn(max = 620.dp)
+                                    .fillMaxWidth()
+                                    .padding(start = 24.dp, end = 24.dp, bottom = 5.dp),
+                            )
+                        }
                     }
                 },
             ) {
                 // Miuix hosts dropdown popups in its Scaffold's popup host; without one
                 // the glass panels would be composed but never drawn.
                 MiuixScaffold(
+                    topBar = {
+                        val topBackdrop = topBarBackdrop.takeIf {
+                            Build.VERSION.SDK_INT >= 33 && window.decorView.isHardwareAccelerated
+                        }
+                        val pageTitle = when {
+                            diagnosticsShown -> "日志"
+                            currentPage == LiquidPage.Home -> "LiquidFrame"
+                            currentPage == LiquidPage.Settings -> "设置"
+                            else -> "关于"
+                        }
+                        val pageSubtitle = when {
+                            diagnosticsShown -> "运行记录与维护工具"
+                            currentPage == LiquidPage.Home -> "相机材质与拍摄信息"
+                            currentPage == LiquidPage.Settings -> "调整材质效果与胶囊水印"
+                            else -> "模块与设备信息"
+                        }
+                        GlassTopAppBar(
+                            title = pageTitle,
+                            largeTitle = pageTitle,
+                            subtitle = pageSubtitle,
+                            backdrop = topBackdrop,
+                            progressiveBlur = topBackdrop != null,
+                            scrollBehavior = scrollBehavior,
+                            navigationIcon = {
+                                if (diagnosticsShown) {
+                                    GlassIconButton(onClick = { diagnosticsShown = false }) {
+                                        Icon(
+                                            Icons.Outlined.ArrowBack,
+                                            contentDescription = "返回",
+                                            tint = textPrimary(),
+                                        )
+                                    }
+                                }
+                            },
+                            actions = {
+                                if (!diagnosticsShown && currentPage == LiquidPage.Home) {
+                                    GlassIconButton(onClick = ::restartCamera) {
+                                        Icon(
+                                            Icons.Outlined.RestartAlt,
+                                            contentDescription = "重启相机",
+                                            tint = textPrimary(),
+                                        )
+                                    }
+                                }
+                            },
+                            bottomContent = {
+                                if (!diagnosticsShown && currentPage == LiquidPage.Settings) {
+                                    GlassSettingsTabRow(
+                                        selectedIndex = settingsTab,
+                                        onSelect = { settingsTab = it },
+                                    )
+                                }
+                            },
+                        )
+                    },
                     containerColor = ComposeColor.Transparent,
                 ) { paddingValues ->
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .miuixLayerBackdrop(topBarBackdrop)
                         .padding(bottom = paddingValues.calculateBottomPadding())
                         .consumeWindowInsets(paddingValues),
                 ) {
@@ -880,6 +939,15 @@ class ConfigActivity : ComponentActivity() {
 
                     LiquidPageTransition(
                         page = currentPage,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val progress = detailProgress.coerceIn(0f, 1f)
+                                scaleX = 1f - progress * 0.035f
+                                scaleY = scaleX
+                                translationX = -size.width * progress * 0.025f
+                            }
+                            .blur(18.dp * detailProgress.coerceIn(0f, 1f)),
                     ) { page ->
                         Box(
                             modifier = Modifier.fillMaxSize(),
@@ -893,31 +961,9 @@ class ConfigActivity : ComponentActivity() {
                                 .fillMaxWidth()
                                 .fillMaxHeight()
                                 .verticalScroll(homeScroll)
-                                .padding(PaddingValues(start = 12.dp, end = 12.dp, top = paddingValues.calculateTopPadding() + 50.dp, bottom = 16.dp + DockContentClearance)),
+                                .padding(PaddingValues(start = 12.dp, end = 12.dp, top = paddingValues.calculateTopPadding() + 12.dp, bottom = 16.dp + DockContentClearance)),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "LiquidFrame",
-                                    modifier = Modifier.weight(1f),
-                                    color = textPrimary(),
-                                    fontSize = 36.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    letterSpacing = (-0.9).sp,
-                                )
-                                IconButton(onClick = ::restartCamera) {
-                                    Icon(
-                                        Icons.Outlined.RestartAlt,
-                                        contentDescription = "重启相机",
-                                        tint = textPrimary(),
-                                        modifier = Modifier.size(26.dp),
-                                    )
-                                }
-                            }
-
                             val captureInfoCount = listOf(capsuleShowDatetime, capsuleShowExif, capsuleShowGps).count { it }
                             val logoCount = if (capsuleEnabled && capsuleShowLogo) 1 else 0
                             val statusBg = if (isDark()) {
@@ -1070,7 +1116,7 @@ class ConfigActivity : ComponentActivity() {
                                             modifier = Modifier.size(24.dp),
                                         )
                                     },
-                                    onClick = { currentPage = LiquidPage.Diagnostics },
+                                    onClick = { diagnosticsShown = true },
                                 )
                             }
 
@@ -1087,18 +1133,9 @@ class ConfigActivity : ComponentActivity() {
                                     .fillMaxWidth()
                                     .fillMaxHeight()
                                     .verticalScroll(settingsScroll)
-                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 22.dp, bottom = 24.dp + DockContentClearance)),
+                                    .padding(PaddingValues(start = 18.dp, end = 18.dp, top = paddingValues.calculateTopPadding() + 12.dp, bottom = 24.dp + DockContentClearance)),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                WorkspaceHeader(
-                                    title = "设置",
-                                    subtitle = "调整材质效果与胶囊水印",
-                                )
-                                GlassSettingsTabRow(
-                                    selectedIndex = settingsTab,
-                                    onSelect = { settingsTab = it },
-                                )
-
                                 if (settingsTab == 0) {
                                     GlassCard {
                                         Box(
@@ -1142,6 +1179,57 @@ class ConfigActivity : ComponentActivity() {
                                                     modifier = Modifier.align(Alignment.Center).size(17.dp),
                                                 )
                                             }
+                                        }
+                                    }
+
+                                    GlassCard {
+                                        val sfgColor = when (hyperLightState.status) {
+                                            HyperLightSfgSync.Status.Ready -> LiquidColors.success
+                                            HyperLightSfgSync.Status.Missing,
+                                            HyperLightSfgSync.Status.UnsupportedVersion,
+                                            HyperLightSfgSync.Status.ApiMismatch,
+                                            HyperLightSfgSync.Status.Error -> LiquidColors.warning
+                                            else -> textSecondary()
+                                        }
+                                        LiquidToggleRow(
+                                            "跟随 HyperLight SFG",
+                                            hyperLightSfgEnabled,
+                                            { hyperLightSfgEnabled = !hyperLightSfgEnabled },
+                                            "从 HyperLight 读取柔光参数并用于照片渲染",
+                                        )
+                                        SettingDivider()
+                                        SettingRow(
+                                            title = "HyperLight SFG API",
+                                            subtitle = buildString {
+                                                append(hyperLightState.message)
+                                                if (hyperLightState.hyperLightVersion.isNotBlank()) {
+                                                    append(" · ")
+                                                    append(hyperLightState.hyperLightVersion)
+                                                }
+                                            },
+                                            trailing = {
+                                                StatusPill(
+                                                    text = when (hyperLightState.status) {
+                                                        HyperLightSfgSync.Status.Ready -> "已同步"
+                                                        HyperLightSfgSync.Status.Missing -> "未安装"
+                                                        HyperLightSfgSync.Status.UnsupportedVersion -> "版本过低"
+                                                        HyperLightSfgSync.Status.ApiMismatch -> "API 不兼容"
+                                                        HyperLightSfgSync.Status.Disabled -> "柔光关闭"
+                                                        HyperLightSfgSync.Status.LiquidGlassActive -> "液态玻璃占用"
+                                                        HyperLightSfgSync.Status.Error -> "连接失败"
+                                                        HyperLightSfgSync.Status.Checking -> "检查中"
+                                                    },
+                                                    color = sfgColor,
+                                                )
+                                            },
+                                        )
+                                        if (hyperLightState.status == HyperLightSfgSync.Status.Ready) {
+                                            Text(
+                                                "HyperLight v${hyperLightState.hyperLightVersion} · revision ${hyperLightState.revision}",
+                                                color = textSecondary(),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(start = 16.dp, bottom = 10.dp),
+                                            )
                                         }
                                     }
 
@@ -1361,6 +1449,12 @@ class ConfigActivity : ComponentActivity() {
                         )
                      }
                         }
+                    PredictiveDetailLayer(
+                        visible = diagnosticsShown,
+                        onDismiss = { diagnosticsShown = false },
+                        onProgress = { detailProgress = it },
+                    ) {
+                        DiagnosticsContent(paddingValues.calculateTopPadding())
                     }
                 }
                 }
