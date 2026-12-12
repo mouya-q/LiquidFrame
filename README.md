@@ -25,6 +25,10 @@ v2.4.1 (49)
 - Renders refraction, dispersion, blur and edge effects on the CPU.
 - Includes a Compose settings screen built on Miuix, the HyperOS design system.
 
+## HyperLight SFG
+
+HyperLight 1.2.5 or later with SFG API v1 is optional. Enable **Follow HyperLight SFG** in LiquidFrame settings to use its soft-glass profile for LiquidFrame's photo renderer. If HyperLight is missing, unsupported, disabled, or using its own liquid-glass mode, LiquidFrame keeps its local material settings.
+
 ## Preview
 
 These images were rendered off-device with `docs/RenderSamples.kt`; they are not camera samples.
