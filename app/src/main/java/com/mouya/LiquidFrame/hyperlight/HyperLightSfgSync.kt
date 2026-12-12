@@ -27,7 +27,6 @@ object HyperLightSfgSync {
 
     private val callUri = Uri.parse("content://$PACKAGE_NAME.provider.softglass")
     private val notifyUri = Uri.withAppendedPath(callUri, "snapshot")
-    private val versionPattern = Regex(""""^(\\d+)\\.(\\d+)\\.(\\d+)"""".trim('"'))
 
     enum class Status {
         Checking, Missing, UnsupportedVersion, ApiMismatch, Disabled, LiquidGlassActive, Ready, Error
@@ -220,7 +219,6 @@ object HyperLightSfgSync {
         }
         val packageReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                worker?.removeCallbacksAndMessages(null)
                 worker?.postDelayed({ connect() }, 350L)
             }
         }
@@ -297,7 +295,7 @@ object HyperLightSfgSync {
 
     companion object {
         private const val TAG = "LiquidFrame-SFG"
-        private val versionPrefix = Regex("""^(\\d+)\\.(\\d+)\\.(\\d+)""")
+        private val versionPrefix = Regex("""^(\d+)\.(\d+)\.(\d+)""")
 
         fun isSupportedVersion(versionName: String?): Boolean {
             val match = versionName?.let(versionPrefix::find) ?: return false
