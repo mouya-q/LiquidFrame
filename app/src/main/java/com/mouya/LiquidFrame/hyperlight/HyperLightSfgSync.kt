@@ -15,6 +15,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import com.mouya.LiquidFrame.glass.HyperLightGlassProfile
+import com.mouya.LiquidFrame.hyperlight.HyperLightVersion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,14 +56,8 @@ object HyperLightSfgSync {
         val blurPercent: Int,
         val backgroundBlurPercent: Int,
     ) {
-        fun tunedParams(): FloatArray = unifiedBase.copyOf().also { result ->
-            for (index in 0 until HyperLightGlassProfile.PARAM_COUNT) {
-                if (slotMask and (1L shl index) == 0L) continue
-                val base = unifiedBase[index]
-                val offset = offsets[index]
-                result[index] = if (base == 0f) offset else base * (1f + offset / 10f)
-            }
-        }
+        fun tunedParams(): FloatArray =
+            HyperLightGlassProfile.tuneParams(unifiedBase, offsets, slotMask)
 
         fun toProfile(): HyperLightGlassProfile =
             HyperLightGlassProfile(tunedParams(), blurPercent, backgroundBlurPercent, revision, versionCode)
@@ -82,6 +77,7 @@ object HyperLightSfgSync {
                 val blur = bundle.getInt("glass_blur_percent", -1)
                 val backgroundBlur = bundle.getInt("background_blur_percent", 100)
                 val versionCode = bundle.getInt("hl_version_code", 0)
+                val revision = bundle.getLong("revision", 0L)
 
                 require(offsets.size == HyperLightGlassProfile.PARAM_COUNT) {
                     "slot_offsets length ${offsets.size}"
@@ -97,10 +93,11 @@ object HyperLightSfgSync {
                 require(blur in 0..200) { "invalid glass_blur_percent $blur" }
                 require(backgroundBlur in 0..200) { "invalid background_blur_percent $backgroundBlur" }
                 require(versionCode > 0) { "invalid hl_version_code" }
+                require(revision >= 0L) { "invalid revision" }
 
                 return Snapshot(
                     apiVersion = api,
-                    revision = bundle.getLong("revision", 0L),
+                    revision = revision,
                     versionCode = versionCode,
                     softGlassEnabled = bundle.getBoolean("soft_glass_enabled", false),
                     liquidGlassEnabled = bundle.getBoolean("liquid_glass_enabled", false),
@@ -132,6 +129,12 @@ object HyperLightSfgSync {
     private var receiver: BroadcastReceiver? = null
     private val started = AtomicBoolean(false)
     private val reconnect = Runnable { connect() }
+    private val refreshLock = Any()
+    private var refreshPending = false
+    private val refreshTask = Runnable {
+        synchronized(refreshLock) { refreshPending = false }
+        if (started.get()) refreshSnapshot()
+    }
     private var hyperLightVersion = ""
 
     fun start(context: Context) {
@@ -169,6 +172,9 @@ object HyperLightSfgSync {
             snapshot = null
             _state.value = State(status = Status.Checking, message = "未连接")
         }
+        oldHandler?.removeCallbacks(refreshTask)
+        oldHandler?.removeCallbacks(reconnect)
+        synchronized(refreshLock) { refreshPending = false }
         oldHandler?.post {
             val identity = Bundle().apply {
                 putString("client_package", BuildConfig.APPLICATION_ID)
@@ -193,7 +199,18 @@ object HyperLightSfgSync {
     }
 
     fun refresh() {
-        worker?.post { refreshSnapshot() }
+        scheduleRefresh()
+    }
+
+    private fun scheduleRefresh() {
+        val handler = worker ?: return
+        synchronized(refreshLock) {
+            if (!started.get() || refreshPending) return
+            refreshPending = true
+            if (!handler.postDelayed(refreshTask, 24L)) {
+                refreshPending = false
+            }
+        }
     }
 
     private fun connect() {
@@ -223,7 +240,7 @@ object HyperLightSfgSync {
         val handler = worker ?: return
         val contentObserver = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
-                refreshSnapshot()
+                scheduleRefresh()
             }
         }
         observer = contentObserver
@@ -266,6 +283,8 @@ object HyperLightSfgSync {
     }
 
     private fun disconnect() {
+        worker?.removeCallbacks(refreshTask)
+        synchronized(refreshLock) { refreshPending = false }
         observer?.let { active ->
             runCatching { appContext?.contentResolver?.unregisterContentObserver(active) }
         }
@@ -327,11 +346,6 @@ object HyperLightSfgSync {
     private const val TAG = "LiquidFrame-SFG"
     private val versionPrefix = Regex("""^(\d+)\.(\d+)\.(\d+)""")
 
-    fun isSupportedVersion(versionName: String?): Boolean {
-        val match = versionName?.let(versionPrefix::find) ?: return false
-        val major = match.groupValues[1].toIntOrNull() ?: return false
-        val minor = match.groupValues[2].toIntOrNull() ?: return false
-        val patch = match.groupValues[3].toIntOrNull() ?: return false
-        return major > 1 || (major == 1 && (minor > 2 || (minor == 2 && patch >= 5)))
-    }
+    fun isSupportedVersion(versionName: String?): Boolean =
+        HyperLightVersion.isSupported(versionName)
 }
