@@ -574,6 +574,7 @@ class ConfigActivity : ComponentActivity() {
             ConfigStore.load()
             val p = ConfigStore.glassParams()
             enabled = ConfigStore.isEnabled()
+            hyperLightSfgEnabled = ConfigStore.hyperLightSfgEnabled()
             adaptive = p.adaptive
             preserveContent = p.preserveContent
             dispersion = p.chromaticAberration
@@ -605,6 +606,7 @@ class ConfigActivity : ComponentActivity() {
         fun resetDefaults() {
             val d = GlassParams.Default
             enabled = true
+            hyperLightSfgEnabled = false
             adaptive = d.adaptive
             preserveContent = d.preserveContent
             dispersion = d.chromaticAberration
@@ -858,6 +860,7 @@ class ConfigActivity : ComponentActivity() {
                                     text = "清除",
                                     onClick = {
                                         val ok = ConfigStore.clearPersistentData()
+                                        hyperLightSfgEnabled = false
                                         writeStatus = ConfigStore.lastWriteStatus()
                                         Toast.makeText(
                                             context,
