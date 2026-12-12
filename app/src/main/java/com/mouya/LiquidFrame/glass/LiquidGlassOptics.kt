@@ -37,7 +37,7 @@ object LiquidGlassOptics {
             .coerceIn(minBand, maxBand)
         val displacement = (profile?.get(21)?.takeIf { it >= 0f } ?: band * amountFraction)
             .coerceIn(0f, band * 4f)
-        val blurScale = (profile?.blurPercent ?: 100) / 100f
+        val blurScale = (profile?.blurPercent ?: 100) / 100f * ((profile?.backgroundBlurPercent ?: 100) / 100f)
         val blurRadius = band * blurFraction * blurScale
         return maxOf(band * CROP_PAD_FACTOR, displacement + band, blurRadius * 3f).toInt() + 2
     }
@@ -75,7 +75,7 @@ object LiquidGlassOptics {
             .coerceIn(minBand, maxBand)
         val amount = (profile?.get(21)?.takeIf { it >= 0f } ?: band * amountFraction)
             .coerceIn(0f, band * 4f)
-        val blurRadius = blurFraction * band * ((profile?.blurPercent ?: 100) / 100f)
+        val blurRadius = blurFraction * band * ((profile?.blurPercent ?: 100) / 100f) * ((profile?.backgroundBlurPercent ?: 100) / 100f)
 
         val tone = measurePanelTone(pixels, width, panel)
         val preserveContent =
