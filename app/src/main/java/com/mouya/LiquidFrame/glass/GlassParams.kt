@@ -63,6 +63,8 @@ data class GlassParams(
     val textColorInvert: Boolean = false,
 
     val textBold: Boolean = false,
+
+    val hyperLightProfile: HyperLightGlassProfile? = null,
 ) {
 
     companion object {
