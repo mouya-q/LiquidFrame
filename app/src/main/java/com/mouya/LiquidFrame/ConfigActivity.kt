@@ -950,7 +950,13 @@ class ConfigActivity : ComponentActivity() {
                                 scaleY = scaleX
                                 translationX = -size.width * progress * 0.025f
                             }
-                            .blur(18.dp * detailProgress.coerceIn(0f, 1f)),
+                            .then(
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    Modifier.blur(18.dp * detailProgress.coerceIn(0f, 1f))
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     ) { page ->
                         Box(
                             modifier = Modifier.fillMaxSize(),
