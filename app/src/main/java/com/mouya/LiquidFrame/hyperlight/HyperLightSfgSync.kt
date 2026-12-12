@@ -65,7 +65,7 @@ object HyperLightSfgSync {
         }
 
         fun toProfile(): HyperLightGlassProfile =
-            HyperLightGlassProfile(tunedParams(), blurPercent, revision, versionCode)
+            HyperLightGlassProfile(tunedParams(), blurPercent, backgroundBlurPercent, revision, versionCode)
 
         companion object {
             fun fromBundle(bundle: Bundle): Snapshot {
