@@ -229,6 +229,7 @@ object HyperLightSfgSync {
                 true
             }
         } catch (_: PackageManager.NameNotFoundException) {
+            // The camera process inherits host package visibility; probe the public API if it filters HyperLight.
             val revision = runCatching {
                 context.contentResolver.call(callUri, "get_revision", null, null)
             }.getOrNull()
@@ -239,6 +240,7 @@ object HyperLightSfgSync {
             } else {
                 val apiVersion = revision.getInt("api_version", -1)
                 val versionCode = revision.getInt("hl_version_code", 0)
+                hyperLightVersion = "SFG API v$apiVersion · #$versionCode"
                 when {
                     apiVersion != API_VERSION -> {
                         publish(Status.ApiMismatch, "不支持 SFG API v$apiVersion，需要 v$API_VERSION")
