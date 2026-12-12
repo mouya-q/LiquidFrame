@@ -12,7 +12,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
-import android.os.SystemClock
 import android.util.Log
 import com.mouya.LiquidFrame.glass.HyperLightGlassProfile
 import com.mouya.LiquidFrame.hyperlight.HyperLightVersion
@@ -344,8 +343,6 @@ object HyperLightSfgSync {
     }?.toProfile()
 
     private const val TAG = "LiquidFrame-SFG"
-    private val versionPrefix = Regex("""^(\d+)\.(\d+)\.(\d+)""")
-
     fun isSupportedVersion(versionName: String?): Boolean =
         HyperLightVersion.isSupported(versionName)
 }
