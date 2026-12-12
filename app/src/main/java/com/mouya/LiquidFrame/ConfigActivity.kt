@@ -55,6 +55,9 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.ArrowBack
@@ -75,12 +78,19 @@ import androidx.compose.material3.lightColorScheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -115,6 +125,7 @@ import com.mouya.LiquidFrame.ui.GlassBottomBar
 import com.mouya.LiquidFrame.ui.GlassSettingsTabRow
 import com.mouya.LiquidFrame.ui.GlassSettingCategoryTabRow
 import com.mouya.LiquidFrame.ui.RuntimeLogPanel
+import com.mouya.LiquidFrame.ui.PredictiveDetailLayer
 import com.mouya.LiquidFrame.ui.DockContentClearance
 import com.mouya.LiquidFrame.ui.DockHostHeight
 import com.mouya.LiquidFrame.ui.GlassCard
@@ -199,6 +210,7 @@ class ConfigActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ConfigStore.init(this)
         ConfigStore.load()
+        HyperLightSfgSync.start(applicationContext)
         LFLogger.i("Settings activity initialized")
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -249,6 +261,7 @@ class ConfigActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        HyperLightSfgSync.stop()
         previewGeneration.incrementAndGet()
         previewRunnable?.let(mainHandler::removeCallbacks)
         mainHandler.removeCallbacksAndMessages(null)
