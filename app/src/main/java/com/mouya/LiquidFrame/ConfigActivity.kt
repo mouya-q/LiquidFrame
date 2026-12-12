@@ -365,11 +365,13 @@ class ConfigActivity : ComponentActivity() {
         val homeScroll = rememberScrollState()
         val diagnosticsScroll = rememberScrollState()
         val settingsScroll = rememberScrollState()
+        val scrollBehavior = remember { MiuixScrollBehavior() }
+        val topBarBackdrop = rememberMiuixLayerBackdrop()
+        val hyperLightState by HyperLightSfgSync.state.collectAsState()
 
         var currentPage by remember { mutableStateOf(LiquidPage.Home) }
-        BackHandler(enabled = currentPage == LiquidPage.Diagnostics) {
-            currentPage = LiquidPage.Home
-        }
+        var diagnosticsShown by remember { mutableStateOf(false) }
+        var detailProgress by remember { mutableFloatStateOf(0f) }
         var settingsTab by remember { mutableIntStateOf(0) }
         var materialCategory by remember { mutableIntStateOf(0) }
         var capsuleCategory by remember { mutableIntStateOf(0) }
@@ -387,6 +389,7 @@ class ConfigActivity : ComponentActivity() {
         val customPresetNames = remember(presetRevision) { ConfigStore.presetNames() }
 
         var enabled by remember { mutableStateOf(ConfigStore.isEnabled()) }
+        var hyperLightSfgEnabled by remember { mutableStateOf(ConfigStore.hyperLightSfgEnabled()) }
         var capsuleEnabled by remember { mutableStateOf(ConfigStore.capsuleEnabled()) }
         var capsulePos by remember { mutableStateOf(ConfigStore.capsulePos()) }
         val capsuleModelState = rememberTextFieldState(initialText = ConfigStore.capsuleModel())
@@ -420,7 +423,7 @@ class ConfigActivity : ComponentActivity() {
         }
 
         LaunchedEffect(
-            enabled, adaptive, preserveContent, dispersion,
+            enabled, hyperLightSfgEnabled, adaptive, preserveContent, dispersion,
             band, amount, blur, lift, tint, rim, angle, depth,
             capsuleEnabled, capsulePos, capsuleModel, capsuleModelEnabled,
             capsuleShowDatetime, capsuleShowExif, capsuleShowGps, capsuleShowLogo,
@@ -432,6 +435,7 @@ class ConfigActivity : ComponentActivity() {
             kotlinx.coroutines.delay(360)
             val values = ConfigStore.snapshot().apply {
                 this[ConfigStore.KEY_ENABLED] = enabled.toString()
+                this[ConfigStore.KEY_HYPERLIGHT_SFG] = hyperLightSfgEnabled.toString()
                 this[ConfigStore.KEY_ADAPTIVE] = adaptive.toString()
                 this[ConfigStore.KEY_PRESERVE] = preserveContent.toString()
                 this[ConfigStore.KEY_DISPERSION] = dispersion.toString()
