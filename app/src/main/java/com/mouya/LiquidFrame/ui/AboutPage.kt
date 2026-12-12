@@ -95,6 +95,7 @@ fun AboutPage(
     androidVersion: String,
     cameraVersion: String,
     xposedVersion: String,
+    topContentPadding: androidx.compose.ui.unit.Dp = 136.dp,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -141,7 +142,7 @@ fun AboutPage(
                     .fillMaxHeight()
                     .align(Alignment.TopCenter)
                     .verticalScroll(scrollState)
-                    .padding(start = 18.dp, end = 18.dp, top = 72.dp, bottom = 24.dp + DockContentClearance),
+                    .padding(start = 18.dp, end = 18.dp, top = topContentPadding, bottom = 24.dp + DockContentClearance),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 AboutHero(
