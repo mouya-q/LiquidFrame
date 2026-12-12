@@ -231,7 +231,7 @@ object HyperLightSfgSync {
         } catch (_: PackageManager.NameNotFoundException) {
             // The camera process inherits host package visibility; probe the public API if it filters HyperLight.
             val revision = runCatching {
-                context.contentResolver.call(callUri, "get_revision", null, null)
+                context.contentResolver.call(callUri, "get_revision", null, clientIdentity(context))
             }.getOrNull()
             if (revision == null) {
                 hyperLightVersion = ""
@@ -320,15 +320,9 @@ object HyperLightSfgSync {
         if (!started.get()) return
         val context = appContext ?: return
         try {
-            val extras = Bundle().apply {
-                putString("client_package", BuildConfig.APPLICATION_ID)
-                putString("client_name", "LiquidFrame")
-                putString("client_version", BuildConfig.VERSION_NAME)
-                putString("client_process", runCatching {
-                    if (Build.VERSION.SDK_INT >= 28) android.app.Application.getProcessName() else context.packageName
-                }.getOrDefault(context.packageName))
-            }
-            val bundle = context.contentResolver.call(callUri, "get_snapshot", null, extras)
+            val bundle = context.contentResolver.call(
+                callUri, "get_snapshot", null, clientIdentity(context),
+            )
                 ?: throw IllegalStateException("provider returned null")
             val next = Snapshot.fromBundle(bundle)
             snapshot = when {
@@ -352,6 +346,16 @@ object HyperLightSfgSync {
             snapshot = null
             publish(Status.Error, "SFG 读取失败：${t.message ?: t.javaClass.simpleName}")
         }
+    }
+
+    private fun clientIdentity(context: Context): Bundle = Bundle().apply {
+        putString("client_package", BuildConfig.APPLICATION_ID)
+        putString("client_name", "LiquidFrame")
+        putString("client_version", BuildConfig.VERSION_NAME)
+        putString("client_process", runCatching {
+            if (Build.VERSION.SDK_INT >= 28) android.app.Application.getProcessName()
+            else context.packageName
+        }.getOrDefault(context.packageName))
     }
 
     private fun publish(status: Status, message: String, snapshot: Snapshot? = null) {
