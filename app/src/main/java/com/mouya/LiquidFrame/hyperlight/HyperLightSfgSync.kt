@@ -218,23 +218,47 @@ object HyperLightSfgSync {
         disconnect()
         registerPackageReceiver(context)
 
-        val packageInfo = try {
+        val compatible = try {
             @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(PACKAGE_NAME, 0)
+            val packageInfo = context.packageManager.getPackageInfo(PACKAGE_NAME, 0)
+            hyperLightVersion = packageInfo.versionName.orEmpty()
+            if (!isSupportedVersion(hyperLightVersion)) {
+                publish(Status.UnsupportedVersion, "需要 HyperLight $MIN_VERSION 或更高版本")
+                false
+            } else {
+                true
+            }
         } catch (_: PackageManager.NameNotFoundException) {
-            hyperLightVersion = ""
-            publish(Status.Missing, "未检测到 HyperLight")
-            return
+            val revision = runCatching {
+                context.contentResolver.call(callUri, "get_revision", null, null)
+            }.getOrNull()
+            if (revision == null) {
+                hyperLightVersion = ""
+                publish(Status.Missing, "未检测到 HyperLight")
+                false
+            } else {
+                val apiVersion = revision.getInt("api_version", -1)
+                val versionCode = revision.getInt("hl_version_code", 0)
+                when {
+                    apiVersion != API_VERSION -> {
+                        publish(Status.ApiMismatch, "不支持 SFG API v$apiVersion，需要 v$API_VERSION")
+                        false
+                    }
+                    versionCode <= 0 -> {
+                        publish(Status.Error, "HyperLight 未返回有效版本码")
+                        false
+                    }
+                    else -> {
+                        hyperLightVersion = "SFG API v$apiVersion · #$versionCode"
+                        true
+                    }
+                }
+            }
         } catch (t: Throwable) {
             publish(Status.Error, "无法检查 HyperLight：${t.javaClass.simpleName}")
-            return
+            false
         }
-
-        hyperLightVersion = packageInfo.versionName.orEmpty()
-        if (!isSupportedVersion(hyperLightVersion)) {
-            publish(Status.UnsupportedVersion, "需要 HyperLight $MIN_VERSION 或更高版本")
-            return
-        }
+        if (!compatible || !started.get()) return
 
         val handler = worker ?: return
         val contentObserver = object : ContentObserver(handler) {
