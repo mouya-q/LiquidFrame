@@ -174,19 +174,19 @@ object LiquidGlassOptics {
         } else params.highlightAngleDeg
         val highlightDirX = cosDeg(highlightAngle)
         val highlightDirY = sinDeg(highlightAngle)
-        val edgePower = sfg?.get(20)?.coerceAtLeast(0.05f)
-        val rimWidth = if (edgePower != null) (band / edgePower).coerceIn(0.5f, band)
-            else (params.rimWidthFraction * band).coerceIn(0.5f, band)
+        val edgePower = sfg?.get(20)?.coerceAtLeast(0.05f) ?: 3.8f
+        val edgeCurvePower = (edgePower / 3.8f).coerceIn(0.25f, 4f)
+        val rimWidth = (params.rimWidthFraction * band).coerceIn(0.5f, band)
         val rimBlur = (params.rimBlurFraction * band).coerceIn(0.35f, band)
         val reflectionScale = if (sfg != null) {
-            ((sfg[22] / 800f) * sfg[23] * sfg[24] * sfg[28] / (1f * 1.2f * 1f * 1.4f)).coerceIn(0f, 3f)
+            (sfg[23] * sfg[24] / (1.2f * 1f)).coerceIn(0f, 3f)
         } else 1f
         val rimStrength = params.rimAlpha * reflectionScale * 255f
         val overallAlpha = sfg?.get(18)?.coerceIn(0f, 1f) ?: 1f
         val tintAlpha = ((sfg?.get(15) ?: params.tintAlpha) * adapt * overallAlpha).coerceIn(0f, 1f)
         val surfaceAlpha = ((sfg?.get(14) ?: params.surfaceAlpha) * adapt * overallAlpha).coerceIn(0f, 1f)
         val interiorLift = (sfg?.get(10)?.times(255f) ?: params.interiorLift) * adapt
-        val highlightGain = ((sfg?.get(23)?.div(1.2f) ?: params.highlightGain) / adapt).coerceIn(0.4f, 2.2f)
+        val highlightGain = (params.highlightGain / adapt).coerceIn(0.4f, 2.2f)
         val saturation = (sfg?.get(33) ?: params.vibrancy) * ((sfg?.get(5) ?: 1.4f) / 1.4f)
         val brightness = sfg?.get(6) ?: params.vibrancyBrightness
         val tintColor = if (sfg != null) {
@@ -246,7 +246,7 @@ object LiquidGlassOptics {
                     cb = (c and 0xFF).toFloat()
                 } else {
                     val sdClamped = minOf(sd, 0f)
-                    val t = (1f - (-sdClamped) / band).coerceIn(0f, 1f)
+                    val t = (1f - (-sdClamped) / band).coerceIn(0f, 1f).let { it.pow(edgeCurvePower) }
                     val d = circleMap(t) * amount
 
                     normalizeOrZero(
@@ -312,7 +312,7 @@ object LiquidGlassOptics {
                     val g2 = gaussianBand(-sd, rimWidth, rimBlur)
                     if (g2 > 0.001f) {
                         val dotDir = gradient[0] * highlightDirX + gradient[1] * highlightDirY
-                        val directional = (abs(dotDir) * (sfg?.get(30)?.coerceIn(0f, 2f) ?: 1f)).coerceIn(0f, 1f).pow(sfg?.get(31)?.coerceAtLeast(0.05f) ?: params.highlightFalloff)
+                        val directional = (abs(dotDir) * (sfg?.get(30)?.coerceIn(0f, 2f) ?: 1f)).coerceIn(0f, 1f).pow(1f / (sfg?.get(31)?.coerceAtLeast(0.05f) ?: params.highlightFalloff))
                         val rim = g2 * rimStrength *
                                 (lightAmbient + (1f - lightAmbient) * directional) *
                                 highlightGain
@@ -855,7 +855,7 @@ object LiquidGlassOptics {
                     val bandBand = gaussianBand(-sd, rimWidth, rimBlur)
                     if (bandBand > 0.001f) {
                         val dotDir = gradient[0] * highlightDirX + gradient[1] * highlightDirY
-                        val directional = (kotlin.math.abs(dotDir) * (sfg?.get(30)?.coerceIn(0f, 2f) ?: 1f)).coerceIn(0f, 1f).pow(sfg?.get(31)?.coerceAtLeast(0.05f) ?: params.highlightFalloff)
+                        val directional = (kotlin.math.abs(dotDir) * (sfg?.get(30)?.coerceIn(0f, 2f) ?: 1f)).coerceIn(0f, 1f).pow(1f / (sfg?.get(31)?.coerceAtLeast(0.05f) ?: params.highlightFalloff))
                         val rim = bandBand * rimStrength *
                                 (lightAmbient + (1f - lightAmbient) * directional) *
                                 highlightGain
@@ -996,7 +996,7 @@ object LiquidGlassOptics {
             g *= scale
             b *= scale
         }
-        val darker = (smoothStep(0.6f, 1f, luminance) * params[7]).coerceIn(0f, 1f)
+        val darker = (smoothStep(params[8], params[9], luminance) * params[7]).coerceIn(0f, 1f)
         if (darker > 0f) {
             r = lerp(r, 20.08f, darker)
             g = lerp(g, 7.26f, darker)
