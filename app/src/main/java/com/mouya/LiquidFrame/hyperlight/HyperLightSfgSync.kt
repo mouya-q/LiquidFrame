@@ -197,6 +197,7 @@ object HyperLightSfgSync {
     }
 
     private fun connect() {
+        if (!started.get()) return
         val context = appContext ?: return
         disconnect()
         registerPackageReceiver(context)
@@ -272,6 +273,7 @@ object HyperLightSfgSync {
     }
 
     private fun refreshSnapshot() {
+        if (!started.get()) return
         val context = appContext ?: return
         try {
             val extras = Bundle().apply {
