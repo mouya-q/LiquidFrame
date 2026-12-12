@@ -13,6 +13,7 @@
         <package android:name="de.robv.android.xposed.installer" />
     </queries>
     <application
+        android:enableOnBackInvokedCallback="true"
         android:allowBackup="false"
         android:label="LiquidFrame"
         android:supportsRtl="true"
