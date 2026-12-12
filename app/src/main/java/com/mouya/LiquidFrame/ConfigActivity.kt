@@ -1451,6 +1451,7 @@ class ConfigActivity : ComponentActivity() {
                         )
                      }
                         }
+                    }
                     PredictiveDetailLayer(
                         visible = diagnosticsShown,
                         onDismiss = { diagnosticsShown = false },
