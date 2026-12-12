@@ -1,6 +1,7 @@
 package com.mouya.LiquidFrame.glass
 
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.sqrt
@@ -31,9 +32,13 @@ object LiquidGlassOptics {
             .takeIf { it.isFinite() }?.coerceIn(0f, 4f) ?: GlassParams.Default.refractionAmountFraction
         val blurFraction = params.blurFraction
             .takeIf { it.isFinite() }?.coerceIn(0f, 1.5f) ?: GlassParams.Default.blurFraction
-        val band = (heightFraction * shortSide).coerceIn(minBand, maxBand)
-        val displacement = band * amountFraction
-        val blurRadius = band * blurFraction
+        val profile = params.hyperLightProfile
+        val band = (profile?.get(19)?.takeIf { it > 0f } ?: heightFraction * shortSide)
+            .coerceIn(minBand, maxBand)
+        val displacement = (profile?.get(21)?.takeIf { it >= 0f } ?: band * amountFraction)
+            .coerceIn(0f, band * 4f)
+        val blurScale = (profile?.blurPercent ?: 100) / 100f
+        val blurRadius = band * blurFraction * blurScale
         return maxOf(band * CROP_PAD_FACTOR, displacement + band, blurRadius * 3f).toInt() + 2
     }
 
@@ -65,9 +70,12 @@ object LiquidGlassOptics {
         val heightFraction = params.refractionHeightFraction.takeIf { it.isFinite() }?.coerceIn(0.005f, 0.45f) ?: GlassParams.Default.refractionHeightFraction
         val amountFraction = params.refractionAmountFraction.takeIf { it.isFinite() }?.coerceIn(0f, 4f) ?: GlassParams.Default.refractionAmountFraction
         val blurFraction = params.blurFraction.takeIf { it.isFinite() }?.coerceIn(0f, 1.5f) ?: GlassParams.Default.blurFraction
-        val band = (heightFraction * shortSide).coerceIn(minBand, maxBand)
-        val amount = band * amountFraction
-        val blurRadius = blurFraction * band
+        val profile = params.hyperLightProfile
+        val band = (profile?.get(19)?.takeIf { it > 0f } ?: heightFraction * shortSide)
+            .coerceIn(minBand, maxBand)
+        val amount = (profile?.get(21)?.takeIf { it >= 0f } ?: band * amountFraction)
+            .coerceIn(0f, band * 4f)
+        val blurRadius = blurFraction * band * ((profile?.blurPercent ?: 100) / 100f)
 
         val tone = measurePanelTone(pixels, width, panel)
         val preserveContent =
@@ -158,15 +166,45 @@ object LiquidGlassOptics {
             adaptiveScaleRegion(backdrop, cw, ch, panel, cropLeft, cropTop)
         } else 1f
 
-        val highlightDirX = cosDeg(params.highlightAngleDeg)
-        val highlightDirY = sinDeg(params.highlightAngleDeg)
-        val rimWidth = (params.rimWidthFraction * band).coerceIn(0.5f, band)
+        val sfg = profile?.params
+        val directionX = sfg?.get(25) ?: 0f
+        val directionY = sfg?.get(26) ?: 0f
+        val highlightAngle = if (sfg != null && (directionX != 0f || directionY != 0f)) {
+            Math.toDegrees(atan2(directionY, directionX).toDouble()).toFloat()
+        } else params.highlightAngleDeg
+        val highlightDirX = cosDeg(highlightAngle)
+        val highlightDirY = sinDeg(highlightAngle)
+        val edgePower = sfg?.get(20)?.coerceAtLeast(0.05f)
+        val rimWidth = if (edgePower != null) (band / edgePower).coerceIn(0.5f, band)
+            else (params.rimWidthFraction * band).coerceIn(0.5f, band)
         val rimBlur = (params.rimBlurFraction * band).coerceIn(0.35f, band)
-        val rimStrength = params.rimAlpha * 255f
-        val tintAlpha = (params.tintAlpha * adapt).coerceIn(0f, 1f)
-        val surfaceAlpha = (params.surfaceAlpha * adapt).coerceIn(0f, 1f)
-        val interiorLift = params.interiorLift * adapt
-        val highlightGain = (params.highlightGain / adapt).coerceIn(0.4f, 2.2f)
+        val reflectionScale = if (sfg != null) {
+            ((sfg[23] * sfg[24] * sfg[28]) / (1.2f * 1f * 1.4f)).coerceIn(0f, 3f)
+        } else 1f
+        val rimStrength = params.rimAlpha * reflectionScale * 255f
+        val overallAlpha = sfg?.get(18)?.coerceIn(0f, 1f) ?: 1f
+        val tintAlpha = ((sfg?.get(15) ?: params.tintAlpha) * adapt * overallAlpha).coerceIn(0f, 1f)
+        val surfaceAlpha = ((sfg?.get(14) ?: params.surfaceAlpha) * adapt * overallAlpha).coerceIn(0f, 1f)
+        val interiorLift = (sfg?.get(10)?.times(255f) ?: params.interiorLift) * adapt
+        val highlightGain = ((sfg?.get(23)?.div(1.2f) ?: params.highlightGain) / adapt).coerceIn(0.4f, 2.2f)
+        val saturation = sfg?.get(33) ?: params.vibrancy
+        val brightness = sfg?.get(6) ?: params.vibrancyBrightness
+        val tintColor = if (sfg != null) {
+            ((sfg[11].coerceIn(0f, 1f) * 255f).toInt() shl 16) or
+                ((sfg[12].coerceIn(0f, 1f) * 255f).toInt() shl 8) or
+                (sfg[13].coerceIn(0f, 1f) * 255f).toInt() or (0xFF shl 24)
+        } else params.tintColor
+        val tintWeight = sfg?.get(16) ?: params.tintHueWeight
+        val brightnessOffset = sfg?.get(34)?.times(255f) ?: 0f
+        val burn = sfg?.get(35)?.coerceAtLeast(0f) ?: 0f
+        val unshade = sfg?.get(36)?.coerceIn(0f, 1f) ?: 0f
+        val colorPower = sfg?.get(17)?.coerceIn(0.1f, 4f) ?: 1f
+        val directionLight = sfg?.get(28)?.coerceAtLeast(0f) ?: 1f
+        val oppositeLight = sfg?.get(29)?.coerceAtLeast(0f) ?: params.rimAmbient
+        val lightAmbient = if (sfg != null) {
+            (oppositeLight / (directionLight + oppositeLight).coerceAtLeast(0.001f)).coerceIn(0f, 1f)
+        } else params.rimAmbient
+        val depthEffect = sfg?.get(32)?.div(4f)?.coerceIn(0f, 4f) ?: params.depthEffect
 
         val gradRadius = minOf(radius * 1.5f, shortSide * 0.5f)
         val gradient = FloatArray(2)
@@ -212,8 +250,8 @@ object LiquidGlassOptics {
                     val d = circleMap(t) * amount
 
                     normalizeOrZero(
-                        gradient[0] + params.depthEffect * nx,
-                        gradient[1] + params.depthEffect * ny,
+                        gradient[0] + depthEffect * nx,
+                        gradient[1] + depthEffect * ny,
                         normal,
                     )
 
@@ -234,16 +272,24 @@ object LiquidGlassOptics {
                     }
                 }
 
-                if (params.vibrancy != 1f || params.vibrancyBrightness != 0f) {
-                    vibrancy(cr, cg, cb, params.vibrancy, params.vibrancyBrightness, channels)
+                cr += brightnessOffset
+                cg += brightnessOffset
+                cb += brightnessOffset
+                if (burn > 0f) {
+                    cr += maxOf(0f, cr - 180f) * burn * 0.08f
+                    cg += maxOf(0f, cg - 180f) * burn * 0.08f
+                    cb += maxOf(0f, cb - 180f) * burn * 0.08f
+                }
+                if (saturation != 1f || brightness != 0f) {
+                    vibrancy(cr, cg, cb, saturation, brightness, channels)
                     cr = channels[0]; cg = channels[1]; cb = channels[2]
                 }
 
-                if (params.tintColor != 0xFFFFFFFF.toInt() && params.tintHueWeight > 0f) {
-                    hueBlend(cr, cg, cb, params.tintColor, channels)
-                    cr = lerp(cr, channels[0], params.tintHueWeight)
-                    cg = lerp(cg, channels[1], params.tintHueWeight)
-                    cb = lerp(cb, channels[2], params.tintHueWeight)
+                if (tintColor != 0xFFFFFFFF.toInt() && tintWeight > 0f) {
+                    hueBlend(cr, cg, cb, tintColor, channels)
+                    cr = lerp(cr, channels[0], tintWeight)
+                    cg = lerp(cg, channels[1], tintWeight)
+                    cb = lerp(cb, channels[2], tintWeight)
                 }
                 cr = lerp(cr, 255f, tintAlpha)
                 cg = lerp(cg, 255f, tintAlpha)
@@ -262,9 +308,9 @@ object LiquidGlassOptics {
                     val g2 = gaussianBand(-sd, rimWidth, rimBlur)
                     if (g2 > 0.001f) {
                         val dotDir = gradient[0] * highlightDirX + gradient[1] * highlightDirY
-                        val directional = abs(dotDir).pow(params.highlightFalloff)
+                        val directional = abs(dotDir).pow(sfg?.get(31)?.coerceAtLeast(0.05f) ?: params.highlightFalloff)
                         val rim = g2 * rimStrength *
-                                (params.rimAmbient + (1f - params.rimAmbient) * directional) *
+                                (lightAmbient + (1f - lightAmbient) * directional) *
                                 highlightGain
                         if (rim > 0.01f) {
                             cr += rim; cg += rim; cb += rim
@@ -272,15 +318,26 @@ object LiquidGlassOptics {
                     }
                 }
 
+                if (colorPower != 1f) {
+                    cr = (cr.coerceIn(0f, 255f) / 255f).pow(colorPower) * 255f
+                    cg = (cg.coerceIn(0f, 255f) / 255f).pow(colorPower) * 255f
+                    cb = (cb.coerceIn(0f, 255f) / 255f).pow(colorPower) * 255f
+                }
+                if (unshade > 0f) {
+                    val under = sampleRegion(backdrop, cw, ch, cropLeft, cropTop, px, py)
+                    cr = lerp(cr, ((under shr 16) and 0xFF).toFloat(), unshade)
+                    cg = lerp(cg, ((under shr 8) and 0xFF).toFloat(), unshade)
+                    cb = lerp(cb, (under and 0xFF).toFloat(), unshade)
+                }
                 val glass = pack(255, cr, cg, cb)
                 val dst = gy * width + gx
+                val effectiveCoverage = coverage * overallAlpha
                 pixels[dst] = if (keep > 0.001f) {
-
-                    blend(pixels[dst], glass, coverage * (1f - keep))
-                } else if (coverage >= 0.999f) {
+                    blend(pixels[dst], glass, effectiveCoverage * (1f - keep))
+                } else if (effectiveCoverage >= 0.999f) {
                     glass
                 } else {
-                    blend(pixels[dst], glass, coverage)
+                    blend(pixels[dst], glass, effectiveCoverage)
                 }
                 written++
             }
