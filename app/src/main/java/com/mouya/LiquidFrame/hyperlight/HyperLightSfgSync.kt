@@ -131,6 +131,7 @@ object HyperLightSfgSync {
     private var observer: ContentObserver? = null
     private var receiver: BroadcastReceiver? = null
     private val started = AtomicBoolean(false)
+    private val reconnect = Runnable { connect() }
     private var hyperLightVersion = ""
 
     fun start(context: Context) {
@@ -148,21 +149,35 @@ object HyperLightSfgSync {
     }
 
     fun stop() {
-        val handler = worker
-        if (!started.compareAndSet(true, false)) return
-        handler?.post {
-            disconnect()
-            receiver?.let { runCatching { appContext?.unregisterReceiver(it) } }
+        val oldHandler: Handler?
+        val oldThread: HandlerThread?
+        val oldContext: Context?
+        val oldObserver: ContentObserver?
+        val oldReceiver: BroadcastReceiver?
+        synchronized(lock) {
+            if (!started.compareAndSet(true, false)) return
+            oldHandler = worker
+            oldThread = thread
+            oldContext = appContext
+            oldObserver = observer
+            oldReceiver = receiver
+            worker = null
+            thread = null
+            appContext = null
+            observer = null
             receiver = null
             snapshot = null
             _state.value = State(status = Status.Checking, message = "未连接")
-            synchronized(lock) {
-                thread?.quitSafely()
-                thread = null
-                worker = null
-                appContext = null
-            }
         }
+        oldHandler?.post {
+            oldObserver?.let { active ->
+                runCatching { oldContext?.contentResolver?.unregisterContentObserver(active) }
+            }
+            oldReceiver?.let { active ->
+                runCatching { oldContext?.unregisterReceiver(active) }
+            }
+            oldThread?.quitSafely()
+        } ?: oldThread?.quitSafely()
     }
 
     fun refresh() {
@@ -219,10 +234,11 @@ object HyperLightSfgSync {
         }
         val packageReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                worker?.postDelayed({ connect() }, 350L)
+                worker?.removeCallbacks(reconnect)
+                worker?.postDelayed(reconnect, 350L)
             }
         }
-        receiver = packageReceiver
+        if (receiver != null) return
         runCatching {
             if (Build.VERSION.SDK_INT >= 33) {
                 context.registerReceiver(packageReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -230,6 +246,7 @@ object HyperLightSfgSync {
                 @Suppress("DEPRECATION")
                 context.registerReceiver(packageReceiver, filter)
             }
+            receiver = packageReceiver
         }.onFailure {
             Log.w(TAG, "package receiver registration failed", it)
         }
