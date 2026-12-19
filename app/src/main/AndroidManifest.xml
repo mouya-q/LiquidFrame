@@ -7,11 +7,13 @@
     <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
     <queries>
         <package android:name="com.android.camera" />
+        <package android:name="com.kiminonawa.HyperLight" />
         <package android:name="org.lsposed.manager" />
         <package android:name="org.meowcat.edxposed.manager" />
         <package android:name="de.robv.android.xposed.installer" />
     </queries>
     <application
+        android:enableOnBackInvokedCallback="true"
         android:allowBackup="false"
         android:label="LiquidFrame"
         android:supportsRtl="true"

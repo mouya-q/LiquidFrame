@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
@@ -73,14 +74,15 @@ fun GlassSettingsTabRow(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    backdrop: Backdrop? = null,
 ) {
-    val backdrop = miuixGlassBackdrop()
-    if (backdrop != null) {
+    val effectiveBackdrop = backdrop ?: miuixGlassBackdrop()
+    if (effectiveBackdrop != null) {
         GlassSegmentedTabRow(
             tabs = listOf("材质", "胶囊"),
             selectedIndex = selectedIndex,
             onSelect = onSelect,
-            backdrop = backdrop,
+            backdrop = effectiveBackdrop,
             modifier = modifier,
         )
     } else {

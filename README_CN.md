@@ -19,7 +19,11 @@ v2.4.1（49）
 - 在支持的相机水印路径中替换原水印。
 - 从当前拍摄记录读取设备、时间、曝光和定位信息；缺失字段会省略。
 - 使用 CPU 像素渲染器绘制折射、色散、模糊和边缘效果。
-- 提供 Compose 设置界面和实时预览。
+- 提供基于 Miuix 的设置界面和实时预览。
+
+## HyperLight SFG
+
+此功能为可选项，需要 HyperLight 1.2.5 或更新版本，并提供 SFG API v1。在 LiquidFrame 设置中启用 **跟随 HyperLight SFG** 后，照片渲染会读取 HyperLight 的柔光参数。若 HyperLight 未安装、版本或 API 不兼容、柔光未启用，或其液态玻璃模式正在使用，LiquidFrame 会继续采用本地材质设置。
 
 ## 效果预览
 

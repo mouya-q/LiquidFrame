@@ -21,7 +21,11 @@ object GlassConfig {
     fun refresh(force: Boolean = false) {
         if (force) ConfigStore.load() else ConfigStore.loadIfStale()
         masterEnabled = ConfigStore.isEnabled()
-        cachedParams = ConfigStore.glassParams()
+        val localParams = ConfigStore.glassParams()
+        val hyperLightProfile = if (ConfigStore.hyperLightSfgEnabled()) {
+            HyperLightSfgSync.profile()
+        } else null
+        cachedParams = localParams.copy(hyperLightProfile = hyperLightProfile)
         adaptiveGlass = cachedParams.adaptive
 
         if (masterEnabled != lastReportedEnabled) {
@@ -31,7 +35,7 @@ object GlassConfig {
                 "settings received: enabled=$masterEnabled adaptive=$adaptiveGlass " +
                         "band=${cachedParams.refractionHeightFraction} " +
                         "amount=${cachedParams.refractionAmountFraction} " +
-                        "blur=${cachedParams.blurFraction}",
+                        "blur=${cachedParams.blurFraction} sfg=${cachedParams.hyperLightProfile?.revision ?: "off"}",
             )
         }
     }

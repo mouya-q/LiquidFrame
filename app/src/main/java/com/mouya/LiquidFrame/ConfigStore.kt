@@ -278,6 +278,8 @@ object ConfigStore {
 
     fun isEnabled(): Boolean = bool(KEY_ENABLED, true)
 
+    fun hyperLightSfgEnabled(): Boolean = bool(KEY_HYPERLIGHT_SFG, false)
+
     fun glassParams(): GlassParams {
         val d = GlassParams.Default
 
@@ -328,6 +330,7 @@ object ConfigStore {
     const val KEY_DISPERSION = "chromatic_aberration"
     const val KEY_ADAPTIVE = "adaptive"
     const val KEY_PRESERVE = "preserve_content"
+    const val KEY_HYPERLIGHT_SFG = "hyperlight_sfg_enabled"
 
     const val KEY_CAPSULE_ENABLED = "capsule_enabled"
     const val KEY_CAPSULE_POS = "capsule_pos"
@@ -391,6 +394,7 @@ object ConfigStore {
             KEY_DISPERSION to p.chromaticAberration.toString(),
             KEY_ADAPTIVE to p.adaptive.toString(),
             KEY_PRESERVE to p.preserveContent.toString(),
+            KEY_HYPERLIGHT_SFG to hyperLightSfgEnabled().toString(),
             KEY_CAPSULE_ENABLED to bool(KEY_CAPSULE_ENABLED, true).toString(),
             KEY_CAPSULE_POS to capsulePos(),
             KEY_CAPSULE_MODEL to capsuleModel(),

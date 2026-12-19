@@ -64,9 +64,13 @@ jobs:
             fi
           fi
 
-      - name: Build release APK
+      - name: Run unit tests
         run: |
           chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
+
+      - name: Build release APK
+        run: |
           ./gradlew :app:assembleRelease --stacktrace --no-daemon
 
       - name: Verify the release APK is signed with the project key
